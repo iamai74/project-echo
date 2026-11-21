@@ -11,15 +11,25 @@ class_name EchoWorldEditorPlugin
 extends EditorPlugin
 
 const EditorDockScene: PackedScene = preload("res://addons/echo_world_editor/ui/editor_dock.tscn")
+const ToolControllerScript = preload("res://addons/echo_world_editor/tools/tool_controller.gd")
+const ToolContextScript = preload("res://addons/echo_world_editor/tools/tool_context.gd")
 
 var context: EditorContext = null
-var dock: EchoWorldEditorDock = null
 var config: EditorConfig = null
+var dock: EchoWorldEditorDock = null
+var tool_controller: ToolController = null
 
 
 func _enter_tree() -> void:
 	context = EditorContext.new()
 	config = EditorConfig.new(World.settings)
+
+	tool_controller = ToolController.new()
+	var tool_context := ToolContext.new(context, config, get_editor_interface())
+	tool_controller.set_context(tool_context)
+	# TODO (Stage 4+): register concrete tools here, e.g.:
+	# tool_controller.register_tool(MyDrawTool.new())
+
 	dock = EditorDockScene.instantiate() as EchoWorldEditorDock
 	dock.title = EchoWorldEditorDock.TITLE
 	dock.default_slot = EditorDock.DOCK_SLOT_RIGHT_UL
@@ -35,6 +45,7 @@ func _enter_tree() -> void:
 	# Classify the scene that is open at enable time so the dock shows the
 	# initial status immediately.
 	context.refresh(get_editor_interface())
+	tool_controller.notify_scene_changed()
 	dock.set_context(context)
 	dock.set_config(config)
 
@@ -44,6 +55,10 @@ func _exit_tree() -> void:
 		scene_changed.disconnect(_on_scene_changed)
 	if scene_closed.is_connected(_on_scene_closed):
 		scene_closed.disconnect(_on_scene_closed)
+
+	if tool_controller != null:
+		tool_controller.cleanup()
+		tool_controller = null
 
 	# `remove_dock()` only unregisters the dock; freeing it stays with the plugin.
 	if dock != null:
@@ -74,6 +89,8 @@ func _apply_scene_root(root: Node) -> void:
 	if context == null or dock == null:
 		return
 	context.apply_edited_scene_root(root)
+	if tool_controller != null:
+		tool_controller.notify_scene_changed()
 	dock.set_context(context)
 
 
@@ -81,4 +98,17 @@ func _refresh_from_editor() -> void:
 	if context == null or dock == null:
 		return
 	context.refresh(get_editor_interface())
+	if tool_controller != null:
+		tool_controller.notify_scene_changed()
 	dock.set_context(context)
+
+
+func _forward_canvas_gui_input(event: InputEvent) -> bool:
+	if tool_controller != null:
+		return tool_controller.process_input(event)
+	return false
+
+
+func _forward_canvas_draw_over_viewport(viewport_control: Control) -> void:
+	if tool_controller != null:
+		tool_controller.draw_over_viewport(viewport_control)

@@ -161,7 +161,7 @@ Implemented systems:
 
 In progress or partially implemented:
 
-- Echo World Editor: plugin foundation and editor configuration implemented; tool system, brush registry and bake UI planned;
+- Echo World Editor: plugin foundation, editor configuration and tool system implemented; brush registry and bake UI planned;
 - marker authoring and baking (implemented); volume authoring (planned);
 - enemy detection-to-behaviour wiring for the base `Enemy`;
 - player dash and jump-attack states;

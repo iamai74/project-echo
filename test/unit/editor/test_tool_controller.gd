@@ -1,0 +1,259 @@
+## ToolController unit tests.
+##
+## The `ToolController` owns `Tool` instances, manages a single active tool,
+## and routes editor input, viewport drawing and scene-change notifications.
+## These tests verify registration, activation, deactivation, input forwarding,
+## scene-change deactivation, and cleanup.
+##
+## All tests are headless-safe: `ToolContext` is built with a null
+## `editor_interface`. No editor-only singletons are accessed.
+extends GdUnitTestSuite
+
+
+# --- Test Tool subclasses ---
+## Two distinct recording tools so the controller can be tested with
+## registration, lookup and activation/deactivation.
+class _ToolA extends Tool:
+	var _enter_called: bool = false
+	var _exit_called: bool = false
+	var _input_consumed: bool = false
+	var _draw_called: bool = false
+	var _draw_control: Control = null
+
+	func get_id() -> String:
+		return "test_tool_a"
+
+	func enter(_context: ToolContext) -> void:
+		_enter_called = true
+
+	func exit() -> void:
+		_exit_called = true
+
+	func process_input(_event: InputEvent) -> bool:
+		return _input_consumed
+
+	func draw_over_viewport(viewport_control: Control) -> void:
+		_draw_called = true
+		_draw_control = viewport_control
+
+
+class _ToolB extends Tool:
+	var _enter_called: bool = false
+	var _exit_called: bool = false
+
+	func get_id() -> String:
+		return "test_tool_b"
+
+	func enter(_context: ToolContext) -> void:
+		_enter_called = true
+
+	func exit() -> void:
+		_exit_called = true
+
+
+class _RefusingTool extends Tool:
+	var _enter_called: bool = false
+	var _exit_called: bool = false
+
+	func get_id() -> String:
+		return "test_refusing_tool"
+
+	func enter(_context: ToolContext) -> void:
+		_enter_called = true
+
+	func exit() -> void:
+		_exit_called = true
+
+	func _can_enter() -> bool:
+		return false
+
+
+class _EmptyIdTool extends Tool:
+	func get_id() -> String:
+		return ""
+
+
+# --- Helpers ---
+
+var _controller: ToolController = null
+var _tool_a: _ToolA = null
+var _tool_b: _ToolB = null
+
+
+func before_test() -> void:
+	_controller = ToolController.new()
+	var editor_context = EditorContext.new()
+	var editor_config = EditorConfig.new(World.settings)
+	var context = ToolContext.new(editor_context, editor_config, null)
+	_controller.set_context(context)
+	_tool_a = _ToolA.new()
+	_tool_b = _ToolB.new()
+	_controller.register_tool(_tool_a)
+	_controller.register_tool(_tool_b)
+
+
+func after_test() -> void:
+	if _controller != null:
+		_controller = null
+	_tool_a = null
+	_tool_b = null
+
+
+# --- Registration and lookup ---
+
+func test_register_and_get_tool_returns_instance() -> void:
+	assert_object(_controller.get_tool("test_tool_a")).is_equal(_tool_a)
+	assert_object(_controller.get_tool("test_tool_b")).is_equal(_tool_b)
+
+
+func test_get_tool_ids_lists_registered_tools() -> void:
+	var ids: Array = _controller.get_tool_ids()
+
+	assert_array(ids).has_size(2)
+	assert_array(ids).contains("test_tool_a")
+	assert_array(ids).contains("test_tool_b")
+
+
+func test_get_tool_unknown_id_returns_null() -> void:
+	assert_object(_controller.get_tool("nonexistent")).is_null()
+
+
+func test_duplicate_registration_is_rejected() -> void:
+	_controller.register_tool(_tool_a)
+
+	assert_array(_controller.get_tool_ids()).has_size(2)
+	assert_object(_controller.get_tool("test_tool_a")).is_equal(_tool_a)
+
+
+func test_empty_id_registration_is_rejected() -> void:
+	_controller.register_tool(_EmptyIdTool.new())
+
+	assert_array(_controller.get_tool_ids()).has_size(2)
+
+
+# --- Activation ---
+
+func test_set_active_tool_enters_tool() -> void:
+	assert_bool(_controller.set_active_tool("test_tool_a")).is_true()
+	assert_bool(_tool_a._enter_called).is_true()
+
+
+func test_switching_tools_exits_previous_and_enters_new() -> void:
+	_controller.set_active_tool("test_tool_a")
+	_controller.set_active_tool("test_tool_b")
+
+	assert_bool(_tool_a._exit_called).is_true()
+	assert_bool(_tool_b._enter_called).is_true()
+
+
+func test_same_id_is_no_op() -> void:
+	_controller.set_active_tool("test_tool_a")
+	_controller.set_active_tool("test_tool_a")
+
+	# enter was only called once by the first activation
+	assert_bool(_tool_a._enter_called).is_true()
+	assert_bool(_tool_a._exit_called).is_false()
+
+
+func test_unknown_id_returns_false_and_keeps_active_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+	assert_bool(_controller.set_active_tool("nonexistent")).is_false()
+
+	# active tool is still A
+	assert_object(_controller.get_active_tool()).is_equal(_tool_a)
+	assert_str(_controller.get_active_tool_id()).is_equal("test_tool_a")
+
+
+func test_refused_activation_keeps_previous_tool_active() -> void:
+	var refusing_tool = _RefusingTool.new()
+	_controller.register_tool(refusing_tool)
+	_controller.set_active_tool("test_tool_a")
+
+	assert_bool(_controller.set_active_tool("test_refusing_tool")).is_false()
+	assert_bool(_tool_a._exit_called).is_false()
+	assert_bool(refusing_tool._enter_called).is_false()
+	assert_object(_controller.get_active_tool()).is_equal(_tool_a)
+	assert_str(_controller.get_active_tool_id()).is_equal("test_tool_a")
+
+
+# --- Active tool getters ---
+
+func test_active_tool_is_null_before_activation() -> void:
+	assert_object(_controller.get_active_tool()).is_null()
+	assert_str(_controller.get_active_tool_id()).is_empty()
+
+
+func test_active_tool_reflects_current_tool() -> void:
+	_controller.set_active_tool("test_tool_b")
+
+	assert_object(_controller.get_active_tool()).is_equal(_tool_b)
+	assert_str(_controller.get_active_tool_id()).is_equal("test_tool_b")
+
+
+# --- Input forwarding ---
+
+func test_process_input_forwards_to_active_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var event = InputEventMouseButton.new()
+
+	_tool_a._input_consumed = true
+	assert_bool(_controller.process_input(event)).is_true()
+
+	_tool_a._input_consumed = false
+	assert_bool(_controller.process_input(event)).is_false()
+
+
+func test_process_input_returns_false_with_no_active_tool() -> void:
+	var event = InputEventMouseButton.new()
+
+	assert_bool(_controller.process_input(event)).is_false()
+
+
+func test_draw_over_viewport_forwards_control_to_active_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var control = auto_free(Control.new())
+
+	_controller.draw_over_viewport(control)
+
+	assert_bool(_tool_a._draw_called).is_true()
+	assert_object(_tool_a._draw_control).is_equal(control)
+
+
+# --- Scene change deactivation ---
+
+## When the edited scene is not an authoring scene (is_authoring == false),
+## the active tool is deactivated: exit is called and the active tool is
+## cleared.
+func test_scene_change_non_authoring_deactivates_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+
+	var editor_context: EditorContext = _controller.get_context().editor_context
+	editor_context.is_authoring = false
+	_controller.notify_scene_changed()
+
+	assert_bool(_tool_a._exit_called).is_true()
+	assert_object(_controller.get_active_tool()).is_null()
+	assert_str(_controller.get_active_tool_id()).is_empty()
+
+
+## When is_authoring stays true, the tool receives scene_changed but stays active.
+func test_scene_change_authoring_keeps_tool_active() -> void:
+	_controller.set_active_tool("test_tool_a")
+
+	var editor_context: EditorContext = _controller.get_context().editor_context
+	editor_context.is_authoring = true
+	_controller.notify_scene_changed()
+
+	assert_bool(_tool_a._exit_called).is_false()
+	assert_object(_controller.get_active_tool()).is_equal(_tool_a)
+
+
+# --- Cleanup ---
+
+func test_cleanup_exits_active_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+	_controller.cleanup()
+
+	assert_bool(_tool_a._exit_called).is_true()
+	assert_object(_controller.get_active_tool()).is_null()
+	assert_str(_controller.get_active_tool_id()).is_empty()

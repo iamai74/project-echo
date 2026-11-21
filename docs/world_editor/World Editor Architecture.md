@@ -24,9 +24,16 @@ Milestone 2, **Editor Configuration**, is implemented:
 - Syncing the dock uses `set_pressed_no_signal()`, so only a user toggle writes a preference.
 - The addon never writes `WorldSettings` or any project Resource.
 
+Milestone 3, **Tool System**, is implemented:
+
+- `Tool`, `ToolContext` and `ToolController` are plain `RefCounted` objects owned by the plugin.
+- The plugin forwards 2D viewport input and draw requests to the active tool and notifies it about scene changes.
+- No concrete editing tool is registered yet; tools are deferred to later milestones.
+- The GUI verification steps are recorded but have not been observed by a human.
+
 The dock builds on Godot's `EditorDock` class, which is marked experimental in Godot 4.7 and may change in future engine versions.
 
-See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md` and `docs/world_editor/implementation/02_Editor_Configuration_Verification.md` for the verification records.
+See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md` and `docs/world_editor/verification/03_tool_system_verification.md` for the verification records.
 
 ## 2. Goals
 
