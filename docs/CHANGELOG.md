@@ -1,3 +1,12 @@
+## 2026-11-21
+
+- Implemented and verified the Echo World Editor Editor Configuration milestone:
+  - `EditorConfig` reads the authoritative cell size from the injected `WorldSettings` and wraps user-local `EditorSettings` for the `show_grid`, `snap_enabled` and `show_preview` preferences
+  - the plugin injects `World.settings` into the dock's config; the dock shows the cell size and syncs its check buttons with `set_pressed_no_signal()`, so only a user toggle writes a preference
+  - added editor unit tests for cell-size resolution and dock scene authoring; editor-only cases are skipped headless and covered by the editor-context verification
+  - added preference persistence and no-duplicate-dock checks to the verification record
+- Updated `world_editor/Editor Configuration.md` with the implemented storage and ownership decisions, and indexed the milestone in `README.md` and `World Editor Architecture.md`.
+
 ## 2026-11-19
 
 - Implemented and verified the Echo World Editor Plugin Foundation milestone:

@@ -14,3 +14,25 @@ text = "Echo World Editor"
 
 [node name="status_label" type="Label" parent="VBoxContainer"]
 text = "No scene"
+
+[node name="cell_size_label" type="Label" parent="VBoxContainer"]
+text = "Cell size: -"
+
+[node name="config_section_label" type="Label" parent="VBoxContainer"]
+text = "Configuration"
+
+[node name="show_grid_button" type="CheckButton" parent="VBoxContainer"]
+text = "Show Grid"
+button_pressed = true
+
+[node name="snap_enabled_button" type="CheckButton" parent="VBoxContainer"]
+text = "Snap to Grid"
+button_pressed = true
+
+[node name="show_preview_button" type="CheckButton" parent="VBoxContainer"]
+text = "Show Preview"
+button_pressed = true
+
+[connection signal="toggled" from="VBoxContainer/show_grid_button" to="." method="_on_show_grid_toggled"]
+[connection signal="toggled" from="VBoxContainer/snap_enabled_button" to="." method="_on_snap_enabled_toggled"]
+[connection signal="toggled" from="VBoxContainer/show_preview_button" to="." method="_on_show_preview_visible_toggled"]

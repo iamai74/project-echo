@@ -2,10 +2,10 @@
 ##
 ## Godot instantiates this `EditorPlugin` when the addon is enabled and calls
 ## `_enter_tree()` / `_exit_tree()` for lifecycle management. The plugin is a
-## thin wrapper: it owns an `EditorContext` and an `EchoWorldEditorDock`,
-## registers the dock, refreshes the context when the edited scene changes, and
-## releases both on disable. It never creates or modifies nodes in the edited
-## scene.
+## thin wrapper: it owns an `EditorContext`, an `EditorConfig`, and an
+## `EchoWorldEditorDock`, registers the dock, refreshes the context when the
+## edited scene changes, and releases them on disable. It never creates or
+## modifies nodes in the edited scene.
 @tool
 class_name EchoWorldEditorPlugin
 extends EditorPlugin
@@ -14,10 +14,12 @@ const EditorDockScene: PackedScene = preload("res://addons/echo_world_editor/ui/
 
 var context: EditorContext = null
 var dock: EchoWorldEditorDock = null
+var config: EditorConfig = null
 
 
 func _enter_tree() -> void:
 	context = EditorContext.new()
+	config = EditorConfig.new(World.settings)
 	dock = EditorDockScene.instantiate() as EchoWorldEditorDock
 	dock.title = EchoWorldEditorDock.TITLE
 	dock.default_slot = EditorDock.DOCK_SLOT_RIGHT_UL
@@ -34,6 +36,7 @@ func _enter_tree() -> void:
 	# initial status immediately.
 	context.refresh(get_editor_interface())
 	dock.set_context(context)
+	dock.set_config(config)
 
 
 func _exit_tree() -> void:
@@ -49,6 +52,7 @@ func _exit_tree() -> void:
 
 	dock = null
 	context = null
+	config = null
 
 
 func _on_scene_changed(scene_root: Node) -> void:

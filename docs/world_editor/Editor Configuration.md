@@ -1,5 +1,7 @@
 # Editor Configuration
 
+**Status:** Implemented for the Editor Configuration milestone. Grid rendering, snapping and preview rendering are deferred to later milestones.
+
 ## 1. Purpose
 
 Define how Echo World Editor stores and accesses editor-specific settings.
@@ -8,54 +10,40 @@ Settings control authoring interaction and presentation. They must not silently 
 
 ## 2. Configuration ownership
 
-The editor should have one clear source for each setting.
+The editor has one clear source for each setting.
 
-In particular, the project already has world-level configuration (including the world cell size). Before introducing an editor override, inspect the existing `WorldSettings` and related code.
+- World/domain invariants are read from `WorldSettings` through the `World` autoload. The editor never writes them.
+- Editor preferences are stored in `EditorSettings`, which is user-local and never modifies shared project content.
+- An editor override of cell size is not implemented. If one is needed, its precedence and validation must be defined first.
 
-Preferred rule:
+There is no second source of truth for cell size. The addon reads `World.settings.tile_size` through `EditorConfig`; it does not declare a cell-size preference.
 
-- If a value is a world/domain invariant, read it from the existing WorldSettings.
-- If a value is an editor preference, store it in Editor settings.
-- If an editor override is truly required, define explicit precedence and validation.
+## 3. Implemented settings
 
-Do not maintain two unrelated values for the same cell size.
+| Setting | Owner | Storage | Default | Status |
+|---|---|---|---:|---|
+| Show grid | Editor preference | `EditorSettings` (`echo_world_editor/preferences/show_grid`) | `true` | Stored in the dock; rendering deferred |
+| Snap to grid | Editor preference | `EditorSettings` (`echo_world_editor/preferences/snap_enabled`) | `true` | Stored in the dock; snapping deferred |
+| Brush preview visible | Editor preference | `EditorSettings` (`echo_world_editor/preferences/show_preview`) | `true` | Stored in the dock; preview deferred |
+| Marker preview visible | Editor preference | — | — | Planned |
+| Grid appearance | Editor preference | — | — | Planned |
+| Grid cell size | `WorldSettings` | `res://resources/world/world_settings.tres` | `32` | Read-only domain configuration |
 
-## 3. Initial settings
-
-| Setting | Initial default | Kind |
-|---|---:|---|
-| Grid visible | true | Editor preference |
-| Snap to grid | true | Editor preference |
-| Brush preview visible | true | Editor preference |
-| Marker preview visible | true | Editor preference |
-| Grid cell size | Read from WorldSettings (currently 32 × 32) | Domain configuration |
-| Grid appearance | Project/editor default | Editor preference |
+Editor components reach these values through `EditorConfig`, the single access point instantiated by the plugin and passed to the dock.
 
 Additional settings should be added only when a real workflow needs them.
 
 ## 4. Resource model
 
-A `WorldEditorSettings` Resource is a possible representation for typed settings.
+A `WorldEditorSettings` Resource is not used. Editor preferences are personal and live in `EditorSettings`, so toggling them cannot change a committed `.tres` or `.tscn`.
 
-Before implementing it, decide whether the resource is:
-
-- A project-level resource committed to version control; or
-- A user/editor preference stored outside shared project content.
-
-These have different collaboration semantics. Team-wide authoring rules should be shared; personal visual preferences generally should not be forced on every contributor.
-
-Avoid creating a settings Resource solely to wrap a few values if Godot editor settings or an existing project configuration is a better fit.
+Cell size remains in the existing `WorldSettings` project Resource, which is the authoritative world configuration. A shared settings Resource would change collaboration semantics by making personal preferences project-wide; it is deferred unless shared authoring defaults become a requirement.
 
 ## 5. Validation
 
-Settings should be validated at load or update time.
-
-Examples:
-
-- Cell dimensions must be positive.
-- Grid display and snapping must not assume square cells unless the project contract guarantees that.
-- Missing settings should fall back to safe defaults.
-- Invalid values should produce a clear warning and safe fallback.
+- Missing or wrong-typed editor preferences fall back to their documented defaults.
+- `WorldSettings` currently has no property validation; validating cell dimensions belongs to world configuration, not to the editor preference layer.
+- Invalid preferences must produce a safe fallback rather than a crash.
 
 ## 6. Runtime isolation
 
@@ -68,7 +56,7 @@ Changing editor preferences must not:
 - Change TileSet definitions.
 - Modify baked runtime artifacts.
 
-Changing the authoritative world cell size is a project-level migration/configuration decision, not an ordinary visual editor preference.
+The editor writes only to user-local `EditorSettings`. `world_settings.tres`, authoring scenes and runtime artifacts are never modified by a preference change. Changing the authoritative world cell size is a project-level migration/configuration decision, not an ordinary visual editor preference.
 
 ## 7. Acceptance criteria
 

@@ -17,9 +17,16 @@ Milestone 1, **Plugin Foundation**, is implemented:
 - Scene changes are tracked through the `EditorPlugin.scene_changed` and `scene_closed` signals.
 - The dock is registered with `add_dock()` and freed by the plugin on disable.
 
+Milestone 2, **Editor Configuration**, is implemented:
+
+- `EditorConfig` wraps user-local `EditorSettings` for the `show_grid`, `snap_enabled` and `show_preview` preferences.
+- The plugin injects `World.settings` into `EditorConfig`; the dock shows the authoritative cell size and exposes the three preferences as check buttons.
+- Syncing the dock uses `set_pressed_no_signal()`, so only a user toggle writes a preference.
+- The addon never writes `WorldSettings` or any project Resource.
+
 The dock builds on Godot's `EditorDock` class, which is marked experimental in Godot 4.7 and may change in future engine versions.
 
-See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md` for the verification record.
+See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md` and `docs/world_editor/implementation/02_Editor_Configuration_Verification.md` for the verification records.
 
 ## 2. Goals
 
