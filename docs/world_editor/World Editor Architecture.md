@@ -31,9 +31,16 @@ Milestone 3, **Tool System**, is implemented:
 - No concrete editing tool is registered yet; tools are deferred to later milestones.
 - The GUI verification steps are recorded but have not been observed by a human.
 
+Milestone 4, **Brush Registry and Extension API**, is implemented:
+
+- `BrushDescriptor` and `BrushRegistry` are plain `RefCounted` objects in the addon.
+- The registry maps the five built-in `SemanticBrush.BrushType` values to editor metadata: display name, category, icon path, creation capability and validator names.
+- `BrushRegistry.init()` registers the built-ins when the plugin is enabled; `get_descriptor()` returns a default descriptor for unregistered types so callers never receive `null`.
+- The registry is editor metadata only. Adding a genuinely new brush type still requires Core support: a `BrushType` value, collection handling and bake support.
+
 The dock builds on Godot's `EditorDock` class, which is marked experimental in Godot 4.7 and may change in future engine versions.
 
-See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md` and `docs/world_editor/verification/03_tool_system_verification.md` for the verification records.
+See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md` and `docs/world_editor/verification/04_brush_registry_verification.md` for the verification records.
 
 ## 2. Goals
 

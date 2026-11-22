@@ -1,0 +1,269 @@
+## BrushRegistry unit tests.
+##
+## The brush registry is a plain `RefCounted` with no editor-only dependencies,
+## so it can be instantiated and tested in headless mode. These tests verify
+## registration, lookup, enumeration, validation of rejected inputs, and the
+## default fallback for unregistered types.
+##
+## `BrushRegistry` keeps a static singleton. Each test starts from a fresh
+## `init()` and drops the singleton afterwards so test order cannot affect the
+## result.
+extends GdUnitTestSuite
+
+
+func before_test() -> void:
+	BrushRegistry.init()
+
+
+func after_test() -> void:
+	BrushRegistry.reset()
+
+
+# --- Initialization ---
+
+## `init()` registers five types and replaces the singleton, so calling it
+## twice is clean and still yields exactly five registered types.
+func test_init_registers_five_types_and_is_idempotent() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	assert_object(registry).is_not_null()
+	assert_int(registry.get_registered_type_count()).is_equal(5)
+
+	BrushRegistry.init()
+	registry = BrushRegistry.get_registry()
+
+	assert_int(registry.get_registered_type_count()).is_equal(5)
+	assert_str(registry.get_descriptor(SemanticBrush.BrushType.PLATFORM).display_name).is_equal("Platform Brush")
+
+
+# --- Descriptor lookup by type ---
+
+## After init, PLATFORM returns a descriptor with the expected display name.
+func test_get_descriptor_platform_returns_correct_name() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	var descriptor: BrushDescriptor = registry.get_descriptor(SemanticBrush.BrushType.PLATFORM)
+
+	assert_object(descriptor).is_not_null()
+	assert_str(descriptor.display_name).is_equal("Platform Brush")
+	assert_str(descriptor.category).is_equal(BrushRegistry.CATEGORY_SPATIAL)
+
+
+## After init, WALL returns a descriptor with the expected display name.
+func test_get_descriptor_wall_returns_correct_name() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	var descriptor: BrushDescriptor = registry.get_descriptor(SemanticBrush.BrushType.WALL)
+
+	assert_object(descriptor).is_not_null()
+	assert_str(descriptor.display_name).is_equal("Wall Brush")
+	assert_str(descriptor.category).is_equal(BrushRegistry.CATEGORY_SPATIAL)
+
+
+## After init, BACKGROUND returns a descriptor with the expected display name.
+func test_get_descriptor_background_returns_correct_name() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	var descriptor: BrushDescriptor = registry.get_descriptor(SemanticBrush.BrushType.BACKGROUND)
+
+	assert_object(descriptor).is_not_null()
+	assert_str(descriptor.display_name).is_equal("Background Brush")
+	assert_str(descriptor.category).is_equal(BrushRegistry.CATEGORY_SPATIAL)
+
+
+## After init, MARKER returns a descriptor with the expected display name.
+func test_get_descriptor_marker_returns_correct_name() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	var descriptor: BrushDescriptor = registry.get_descriptor(SemanticBrush.BrushType.MARKER)
+
+	assert_object(descriptor).is_not_null()
+	assert_str(descriptor.display_name).is_equal("Marker Brush")
+	assert_str(descriptor.category).is_equal(BrushRegistry.CATEGORY_MARKER)
+
+
+## After init, CONNECTION_POINT returns a descriptor with the expected name.
+func test_get_descriptor_connection_point_returns_correct_name() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	var descriptor: BrushDescriptor = registry.get_descriptor(SemanticBrush.BrushType.CONNECTION_POINT)
+
+	assert_object(descriptor).is_not_null()
+	assert_str(descriptor.display_name).is_equal("Connection Point Brush")
+	assert_str(descriptor.category).is_equal(BrushRegistry.CATEGORY_CONNECTION)
+
+
+# --- UNKNOWN and default fallback ---
+
+## `get_descriptor(UNKNOWN)` returns a non-null default descriptor rather than
+## `null`, even though UNKNOWN was never registered.
+func test_get_descriptor_unknown_returns_default() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	var descriptor: BrushDescriptor = registry.get_descriptor(SemanticBrush.BrushType.UNKNOWN)
+
+	assert_object(descriptor).is_not_null()
+	assert_str(descriptor.display_name).is_equal("Unknown")
+	assert_str(descriptor.category).is_equal(BrushRegistry.CATEGORY_UNCATEGORIZED)
+
+
+## The fallback name is capitalised from the enum name, including underscores.
+func test_default_descriptor_name_is_capitalized() -> void:
+	var registry: BrushRegistry = BrushRegistry.new()
+
+	var platform: BrushDescriptor = registry.get_descriptor(SemanticBrush.BrushType.PLATFORM)
+	var connection: BrushDescriptor = registry.get_descriptor(
+		SemanticBrush.BrushType.CONNECTION_POINT
+	)
+
+	assert_str(platform.display_name).is_equal("Platform")
+	assert_str(connection.display_name).is_equal("Connection Point")
+
+
+# --- Enumeration ---
+
+## After init, `get_all_descriptors()` returns exactly the five registered
+## descriptors, each with a display name.
+func test_get_all_descriptors_returns_registered_contents() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	var descriptors: Array[BrushDescriptor] = registry.get_all_descriptors()
+	var types: Array[SemanticBrush.BrushType] = []
+	for descriptor in descriptors:
+		assert_str(descriptor.display_name).is_not_empty()
+		types.append(descriptor.brush_type)
+
+	assert_int(descriptors.size()).is_equal(5)
+	assert_bool(types.has(SemanticBrush.BrushType.PLATFORM)).is_true()
+	assert_bool(types.has(SemanticBrush.BrushType.WALL)).is_true()
+	assert_bool(types.has(SemanticBrush.BrushType.BACKGROUND)).is_true()
+	assert_bool(types.has(SemanticBrush.BrushType.MARKER)).is_true()
+	assert_bool(types.has(SemanticBrush.BrushType.CONNECTION_POINT)).is_true()
+
+
+## Mutating the returned array does not change the registry.
+func test_get_all_descriptors_returns_array_copy() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	var descriptors: Array[BrushDescriptor] = registry.get_all_descriptors()
+	descriptors.clear()
+
+	assert_int(registry.get_registered_type_count()).is_equal(5)
+
+
+## Descriptors can be filtered by category.
+func test_get_descriptors_by_category() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	assert_int(registry.get_descriptors_by_category(BrushRegistry.CATEGORY_SPATIAL).size()).is_equal(3)
+	assert_int(registry.get_descriptors_by_category(BrushRegistry.CATEGORY_MARKER).size()).is_equal(1)
+	assert_int(registry.get_descriptors_by_category(BrushRegistry.CATEGORY_CONNECTION).size()).is_equal(1)
+	assert_int(registry.get_descriptors_by_category("Missing").size()).is_equal(0)
+
+
+# --- has_descriptor ---
+
+## Registered types report `true`; UNKNOWN was never registered, so it reports
+## `false` even though `get_descriptor()` would return a default fallback.
+func test_has_descriptor_reports_registration() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	assert_bool(registry.has_descriptor(SemanticBrush.BrushType.PLATFORM)).is_true()
+	assert_bool(registry.has_descriptor(SemanticBrush.BrushType.WALL)).is_true()
+	assert_bool(registry.has_descriptor(SemanticBrush.BrushType.BACKGROUND)).is_true()
+	assert_bool(registry.has_descriptor(SemanticBrush.BrushType.MARKER)).is_true()
+	assert_bool(registry.has_descriptor(SemanticBrush.BrushType.CONNECTION_POINT)).is_true()
+	assert_bool(registry.has_descriptor(SemanticBrush.BrushType.UNKNOWN)).is_false()
+
+
+# --- Descriptor defaults ---
+
+## A descriptor created with only the required fields uses the documented
+## defaults for the optional ones.
+func test_descriptor_defaults() -> void:
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Wall Brush",
+		BrushRegistry.CATEGORY_SPATIAL
+	)
+
+	assert_str(descriptor.icon).is_equal("")
+	assert_bool(descriptor.can_create).is_true()
+	assert_array(descriptor.validators).is_empty()
+
+
+# --- Registration validation ---
+
+## Registering a `null` descriptor logs an error via `push_error` and does not
+## store the descriptor. A fresh instance is used so that the count is known.
+func test_register_brush_type_rejects_null() -> void:
+	var registry := BrushRegistry.new()
+
+	registry.register_brush_type(SemanticBrush.BrushType.PLATFORM, null)
+
+	assert_int(registry.get_registered_type_count()).is_equal(0)
+	assert_bool(registry.has_descriptor(SemanticBrush.BrushType.PLATFORM)).is_false()
+
+
+## Registering a descriptor for `UNKNOWN` is rejected. `push_error` is called
+## and the descriptor is not stored. A fresh instance is used for isolation.
+func test_register_brush_type_rejects_unknown() -> void:
+	var registry := BrushRegistry.new()
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.UNKNOWN,
+		"Bad",
+		BrushRegistry.CATEGORY_UNCATEGORIZED
+	)
+
+	registry.register_brush_type(SemanticBrush.BrushType.UNKNOWN, descriptor)
+
+	assert_bool(registry.has_descriptor(SemanticBrush.BrushType.UNKNOWN)).is_false()
+
+
+## A descriptor whose own `brush_type` differs from the registration key is
+## rejected so lookups cannot return a descriptor for another type.
+func test_register_brush_type_rejects_mismatched_type() -> void:
+	var registry := BrushRegistry.new()
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Wall Brush",
+		BrushRegistry.CATEGORY_SPATIAL
+	)
+
+	registry.register_brush_type(SemanticBrush.BrushType.PLATFORM, descriptor)
+
+	assert_bool(registry.has_descriptor(SemanticBrush.BrushType.PLATFORM)).is_false()
+	assert_int(registry.get_registered_type_count()).is_equal(0)
+
+
+## Re-registering a type keeps the last descriptor and warns.
+func test_duplicate_registration_last_wins() -> void:
+	var registry := BrushRegistry.new()
+	var first := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"First Wall",
+		BrushRegistry.CATEGORY_SPATIAL
+	)
+	var second := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Second Wall",
+		BrushRegistry.CATEGORY_SPATIAL
+	)
+
+	registry.register_brush_type(SemanticBrush.BrushType.WALL, first)
+	registry.register_brush_type(SemanticBrush.BrushType.WALL, second)
+
+	assert_str(registry.get_descriptor(SemanticBrush.BrushType.WALL).display_name).is_equal("Second Wall")
+	assert_int(registry.get_registered_type_count()).is_equal(1)
+
+
+# --- Singleton lifecycle ---
+
+## `get_registry()` creates an empty instance when the singleton was reset.
+func test_get_registry_after_reset_returns_empty_instance() -> void:
+	BrushRegistry.reset()
+
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+
+	assert_object(registry).is_not_null()
+	assert_int(registry.get_registered_type_count()).is_equal(0)

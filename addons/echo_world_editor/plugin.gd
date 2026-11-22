@@ -13,6 +13,7 @@ extends EditorPlugin
 const EditorDockScene: PackedScene = preload("res://addons/echo_world_editor/ui/editor_dock.tscn")
 const ToolControllerScript = preload("res://addons/echo_world_editor/tools/tool_controller.gd")
 const ToolContextScript = preload("res://addons/echo_world_editor/tools/tool_context.gd")
+const BrushRegistryScript = preload("res://addons/echo_world_editor/brush_registry.gd")
 
 var context: EditorContext = null
 var config: EditorConfig = null
@@ -21,13 +22,18 @@ var tool_controller: ToolController = null
 
 
 func _enter_tree() -> void:
+	# Register the five built-in brush types first so descriptors are available
+	# to the dock and to any tool that queries them during setup.
+	BrushRegistryScript.init()
+
 	context = EditorContext.new()
 	config = EditorConfig.new(World.settings)
 
 	tool_controller = ToolController.new()
 	var tool_context := ToolContext.new(context, config, get_editor_interface())
 	tool_controller.set_context(tool_context)
-	# TODO (Stage 4+): register concrete tools here, e.g.:
+
+	# TODO (Stage 5+): register concrete tools here, e.g.:
 	# tool_controller.register_tool(MyDrawTool.new())
 
 	dock = EditorDockScene.instantiate() as EchoWorldEditorDock
@@ -68,6 +74,10 @@ func _exit_tree() -> void:
 	dock = null
 	context = null
 	config = null
+
+	# The registry is editor metadata with no scene nodes; dropping it keeps a
+	# disable/enable cycle from carrying stale registrations.
+	BrushRegistryScript.reset()
 
 
 func _on_scene_changed(scene_root: Node) -> void:

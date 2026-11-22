@@ -1,3 +1,16 @@
+## 2026-11-22
+
+- Implemented and verified the Echo World Editor Brush Registry milestone:
+  - `BrushDescriptor` holds editor metadata for a brush type: display name, category, icon path, creation capability and validator names
+  - `BrushRegistry` registers, looks up, enumerates and filters descriptors by `SemanticBrush.BrushType`
+  - `BrushRegistry.init()` registers the five built-in brush types and is safe to repeat; `reset()` drops the singleton on plugin disable
+  - default descriptors use capitalised enum names (`"Platform"`, `"Connection Point"`) and the `"Uncategorized"` category
+  - registration rejects null, `UNKNOWN` and mismatched descriptors; duplicate registration warns and keeps the last descriptor
+  - plugin calls `BrushRegistry.init()` before creating tools and `BrushRegistry.reset()` on disable
+- Added `test/unit/editor/test_brush_registry.gd` with 18 headless GdUnit4 cases and kept `gdlint` clean.
+- Updated `world_editor/World Editor Architecture.md`, `world_editor/Editor Extensibility.md`, `README.md` and the Brush Registry plan; added `world_editor/verification/04_brush_registry_verification.md`.
+- Clarified that the registry is editor metadata only: a genuinely new brush type still requires Core changes to `BrushType`, collection and baking.
+
 ## 2026-11-21
 
 - Implemented and verified the Echo World Editor Editor Configuration milestone:

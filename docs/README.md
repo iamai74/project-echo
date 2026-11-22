@@ -106,7 +106,7 @@ docs/
 |----------|-------------|
 | [`World Editor Architecture.md`](world_editor/World%20Editor%20Architecture.md) | Plugin, Core and runtime boundaries of the Echo World Editor |
 | [`Editor Configuration.md`](world_editor/Editor%20Configuration.md) | Editor settings and cell-size configuration |
-| [`Editor Extensibility.md`](world_editor/Editor%20Extensibility.md) | Brush descriptors and the planned registry |
+| [`Editor Extensibility.md`](world_editor/Editor%20Extensibility.md) | Brush descriptors, the implemented registry and current extension limits |
 | [`implementation/`](world_editor/implementation/) | Milestone plans and verification records |
 
 ---
@@ -156,12 +156,12 @@ Implemented systems:
 - room bake pipeline with validation;
 - baked `RoomData` and runtime room scenes;
 - theme build and application pipeline;
-- Echo World Editor plugin foundation and editor configuration (user-local preferences and cell-size display);
+- Echo World Editor plugin foundation, editor configuration (user-local preferences and cell-size display) and brush metadata registry;
 - GdUnit4 unit and integration test suites.
 
 In progress or partially implemented:
 
-- Echo World Editor: plugin foundation, editor configuration and tool system implemented; brush registry and bake UI planned;
+- Echo World Editor: plugin foundation, editor configuration, tool system and brush registry implemented; bake UI planned;
 - marker authoring and baking (implemented); volume authoring (planned);
 - enemy detection-to-behaviour wiring for the base `Enemy`;
 - player dash and jump-attack states;
