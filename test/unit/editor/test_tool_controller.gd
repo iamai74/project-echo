@@ -1,3 +1,4 @@
+# gdlint:ignore=max-public-methods
 ## ToolController unit tests.
 ##
 ## The `ToolController` owns `Tool` instances, manages a single active tool,
@@ -15,6 +16,7 @@ extends GdUnitTestSuite
 ## registration, lookup and activation/deactivation.
 class _ToolA extends Tool:
 	var _enter_called: bool = false
+	var _enter_count: int = 0
 	var _exit_called: bool = false
 	var _input_consumed: bool = false
 	var _draw_called: bool = false
@@ -25,6 +27,7 @@ class _ToolA extends Tool:
 
 	func enter(_context: ToolContext) -> void:
 		_enter_called = true
+		_enter_count += 1
 
 	func exit() -> void:
 		_exit_called = true
@@ -246,6 +249,70 @@ func test_scene_change_authoring_keeps_tool_active() -> void:
 
 	assert_bool(_tool_a._exit_called).is_false()
 	assert_object(_controller.get_active_tool()).is_equal(_tool_a)
+
+
+## Leaving the authoring scene deactivates the tool; returning to one
+## reactivates the tool the user had selected.
+func test_scene_change_reactivates_previous_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var editor_context: EditorContext = _controller.get_context().editor_context
+
+	editor_context.is_authoring = false
+	_controller.notify_scene_changed()
+	assert_str(_controller.get_active_tool_id()).is_empty()
+
+	editor_context.is_authoring = true
+	_controller.notify_scene_changed()
+
+	assert_str(_controller.get_active_tool_id()).is_equal("test_tool_a")
+	assert_int(_tool_a._enter_count).is_equal(2)
+
+
+## Returning to an authoring scene without a previously selected tool leaves the
+## controller idle instead of activating an arbitrary tool.
+func test_scene_change_does_not_activate_tool_on_its_own() -> void:
+	var editor_context: EditorContext = _controller.get_context().editor_context
+	editor_context.is_authoring = true
+
+	_controller.notify_scene_changed()
+
+	assert_object(_controller.get_active_tool()).is_null()
+
+
+# --- Edited signal forwarding ---
+
+## The controller forwards the active tool's `edited` signal.
+func test_edited_signal_is_forwarded_from_active_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var received: Array[int] = [0]
+	_controller.edited.connect(func() -> void: received[0] += 1)
+
+	_tool_a.notify_edited()
+
+	assert_int(received[0]).is_equal(1)
+
+
+## An inactive tool's `edited` signal is not forwarded.
+func test_edited_signal_is_not_forwarded_from_inactive_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var received: Array[int] = [0]
+	_controller.edited.connect(func() -> void: received[0] += 1)
+
+	_tool_b.notify_edited()
+
+	assert_int(received[0]).is_equal(0)
+
+
+## Deactivating a tool disconnects its forwarding, so a late emit is ignored.
+func test_edited_signal_disconnects_on_deactivation() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var received: Array[int] = [0]
+	_controller.edited.connect(func() -> void: received[0] += 1)
+
+	_controller.cleanup()
+	_tool_a.notify_edited()
+
+	assert_int(received[0]).is_equal(0)
 
 
 # --- Cleanup ---

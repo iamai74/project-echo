@@ -2,10 +2,11 @@
 ##
 ## Godot instantiates this `EditorPlugin` when the addon is enabled and calls
 ## `_enter_tree()` / `_exit_tree()` for lifecycle management. The plugin is a
-## thin wrapper: it owns an `EditorContext`, an `EditorConfig`, and an
-## `EchoWorldEditorDock`, registers the dock, refreshes the context when the
-## edited scene changes, and releases them on disable. It never creates or
-## modifies nodes in the edited scene.
+## thin wrapper: it owns an `EditorContext`, an `EditorConfig`, the tool
+## controller with its editing tools, and an `EchoWorldEditorDock`, registers
+## the dock, refreshes the context when the edited scene changes, routes editor
+## input to the active tool, and releases everything on disable. Scene changes
+## made by the tools go through `EditorUndoRedoManager`.
 @tool
 class_name EchoWorldEditorPlugin
 extends EditorPlugin
@@ -14,11 +15,15 @@ const EditorDockScene: PackedScene = preload("res://addons/echo_world_editor/ui/
 const ToolControllerScript = preload("res://addons/echo_world_editor/tools/tool_controller.gd")
 const ToolContextScript = preload("res://addons/echo_world_editor/tools/tool_context.gd")
 const BrushRegistryScript = preload("res://addons/echo_world_editor/brush_registry.gd")
+const SelectToolScript = preload("res://addons/echo_world_editor/tools/select_tool.gd")
+const BrushToolScript = preload("res://addons/echo_world_editor/tools/brush_tool.gd")
+const EditorValidationScript = preload("res://addons/echo_world_editor/validation/editor_validation.gd")
 
 var context: EditorContext = null
 var config: EditorConfig = null
 var dock: EchoWorldEditorDock = null
 var tool_controller: ToolController = null
+var _validation: EditorValidation = null
 
 
 func _enter_tree() -> void:
@@ -33,8 +38,13 @@ func _enter_tree() -> void:
 	var tool_context := ToolContext.new(context, config, get_editor_interface())
 	tool_controller.set_context(tool_context)
 
-	# TODO (Stage 5+): register concrete tools here, e.g.:
-	# tool_controller.register_tool(MyDrawTool.new())
+	tool_controller.register_tool(SelectToolScript.new())
+	tool_controller.register_tool(BrushToolScript.new())
+
+	_validation = EditorValidationScript.new()
+
+	# Run validation whenever a tool finishes an edit.
+	tool_controller.edited.connect(_on_tool_edited)
 
 	dock = EditorDockScene.instantiate() as EchoWorldEditorDock
 	dock.title = EchoWorldEditorDock.TITLE
@@ -52,6 +62,7 @@ func _enter_tree() -> void:
 	# initial status immediately.
 	context.refresh(get_editor_interface())
 	tool_controller.notify_scene_changed()
+	dock.set_tool_controller(tool_controller)
 	dock.set_context(context)
 	dock.set_config(config)
 
@@ -63,6 +74,8 @@ func _exit_tree() -> void:
 		scene_closed.disconnect(_on_scene_closed)
 
 	if tool_controller != null:
+		if tool_controller.edited.is_connected(_on_tool_edited):
+			tool_controller.edited.disconnect(_on_tool_edited)
 		tool_controller.cleanup()
 		tool_controller = null
 
@@ -72,6 +85,7 @@ func _exit_tree() -> void:
 		dock.queue_free()
 
 	dock = null
+	_validation = null
 	context = null
 	config = null
 
@@ -102,6 +116,7 @@ func _apply_scene_root(root: Node) -> void:
 	if tool_controller != null:
 		tool_controller.notify_scene_changed()
 	dock.set_context(context)
+	_run_validation.call_deferred()
 
 
 func _refresh_from_editor() -> void:
@@ -111,14 +126,41 @@ func _refresh_from_editor() -> void:
 	if tool_controller != null:
 		tool_controller.notify_scene_changed()
 	dock.set_context(context)
+	_run_validation.call_deferred()
 
 
 func _forward_canvas_gui_input(event: InputEvent) -> bool:
-	if tool_controller != null:
-		return tool_controller.process_input(event)
-	return false
+	if tool_controller == null:
+		return false
+	var handled: bool = tool_controller.process_input(event)
+	# The overlay only repaints on request; mouse motion and handled input both
+	# change what the active tool wants to draw.
+	if handled or event is InputEventMouseMotion:
+		update_overlays()
+	return handled
 
 
 func _forward_canvas_draw_over_viewport(viewport_control: Control) -> void:
 	if tool_controller != null:
 		tool_controller.draw_over_viewport(viewport_control)
+
+
+## Called when a tool emits its `edited` signal after modifying the scene.
+##
+## Runs validation on the current edited scene and updates the dock with
+## any issues found.
+func _on_tool_edited() -> void:
+	_run_validation()
+
+
+## Called when the scene changes; runs validation on the new scene.
+##
+## Defers so the scene tree has time to settle after the change.
+func _run_validation() -> void:
+	if _validation == null or dock == null or context == null:
+		return
+	if not context.is_authoring:
+		dock.set_validation_issues([])
+		return
+	var issues: Array[BakeIssue] = _validation.validate_scene(context.current_scene_root)
+	dock.set_validation_issues(issues)

@@ -33,6 +33,27 @@ button_pressed = true
 text = "Show Preview"
 button_pressed = true
 
+[node name="tools_section_label" type="Label" parent="VBoxContainer"]
+text = "Tools"
+
+[node name="select_tool_button" type="CheckButton" parent="VBoxContainer"]
+text = "Select"
+
+[node name="brush_tool_button" type="CheckButton" parent="VBoxContainer"]
+text = "Brush"
+
+[node name="brush_type_option_button" type="OptionButton" parent="VBoxContainer"]
+visible = false
+
+[node name="validation_section_label" type="Label" parent="VBoxContainer"]
+text = "Validation"
+
+[node name="validation_status_label" type="Label" parent="VBoxContainer"]
+visible = false
+
 [connection signal="toggled" from="VBoxContainer/show_grid_button" to="." method="_on_show_grid_toggled"]
 [connection signal="toggled" from="VBoxContainer/snap_enabled_button" to="." method="_on_snap_enabled_toggled"]
 [connection signal="toggled" from="VBoxContainer/show_preview_button" to="." method="_on_show_preview_visible_toggled"]
+[connection signal="toggled" from="VBoxContainer/select_tool_button" to="." method="_on_select_tool_button_toggled"]
+[connection signal="toggled" from="VBoxContainer/brush_tool_button" to="." method="_on_brush_tool_button_toggled"]
+[connection signal="item_selected" from="VBoxContainer/brush_type_option_button" to="." method="_on_brush_type_selected"]

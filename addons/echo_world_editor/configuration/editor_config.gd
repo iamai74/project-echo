@@ -16,6 +16,10 @@ const SHOW_PREVIEW_KEY: String = PREFERENCES_PREFIX + "show_preview"
 
 var _world_settings: WorldSettings = null
 
+## Internal fallback storage for boolean preferences when `EditorSettings`
+## is unavailable (headless or test runtimes). Keys map to their values.
+var _fallback_settings: Dictionary = {}
+
 
 func _init(world_settings: WorldSettings = null) -> void:
 	_world_settings = world_settings
@@ -55,6 +59,12 @@ func set_preview_visible(value: bool) -> void:
 
 
 func _get_bool(key: String, default: bool) -> bool:
+	if not _has_editor_settings():
+		if key in _fallback_settings:
+			var value: Variant = _fallback_settings[key]
+			if typeof(value) == TYPE_BOOL:
+				return value as bool
+		return default
 	var settings: EditorSettings = EditorInterface.get_editor_settings()
 	if settings == null:
 		return default
@@ -67,6 +77,18 @@ func _get_bool(key: String, default: bool) -> bool:
 
 
 func _set_bool(key: String, value: bool) -> void:
+	if not _has_editor_settings():
+		_fallback_settings[key] = value
+		return
 	var settings: EditorSettings = EditorInterface.get_editor_settings()
 	if settings != null:
 		settings.set_setting(key, value)
+
+
+## Return `true` when `EditorSettings` can be read and written.
+##
+## `EditorSettings` is only reachable from a running editor, so headless runs
+## (including the GdUnit4 test runner) store preferences in the in-memory
+## fallback instead.
+func _has_editor_settings() -> bool:
+	return Engine.is_editor_hint()

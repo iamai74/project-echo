@@ -27,12 +27,24 @@ const SNAP_ENABLED_BUTTON_PATH: String = "VBoxContainer/snap_enabled_button"
 const SHOW_PREVIEW_BUTTON_PATH: String = "VBoxContainer/show_preview_button"
 const CELL_SIZE_LABEL_PATH: String = "VBoxContainer/cell_size_label"
 
+const SELECT_TOOL_BUTTON_PATH: String = "VBoxContainer/select_tool_button"
+const BRUSH_TOOL_BUTTON_PATH: String = "VBoxContainer/brush_tool_button"
+const BRUSH_TYPE_OPTION_BUTTON_PATH: String = "VBoxContainer/brush_type_option_button"
+
+const VALIDATION_STATUS_LABEL_PATH: String = "VBoxContainer/validation_status_label"
+
 ## Holds the shared editor configuration the plugin passes in.
 ##
 ## The dock reads the three editor preferences from this config on set_config()
 ## and writes toggle changes back through it. A null reference is stored as-is
 ## and handled safely by the toggle handlers.
 var config: EditorConfig = null
+
+## Holds the tool controller reference so the dock can switch active tools.
+var tool_controller: ToolController = null
+
+## Cached editor context for button enable/disable state.
+var _editor_context: EditorContext = null
 
 
 ## Sets the title and status labels from the given context.
@@ -45,6 +57,8 @@ func set_context(context: EditorContext) -> void:
 		return
 	title_label.text = TITLE
 	status_label.text = status_text(context)
+	_editor_context = context
+	_update_tool_button_states()
 
 
 ## Stores the shared EditorConfig reference and syncs the cell-size label and
@@ -77,6 +91,114 @@ func clear() -> void:
 	set_context(null)
 
 
+## Stores the tool controller reference so the dock can switch tools via UI.
+func set_tool_controller(controller: ToolController) -> void:
+	tool_controller = controller
+	_update_tool_button_states()
+
+
+## Display validation issue counts and status in the dock.
+##
+## Errors are shown in red/orange, warnings in yellow/amber. When the array
+## is empty the label is hidden.
+func set_validation_issues(issues: Array[BakeIssue]) -> void:
+	var status_label: Label = get_node_or_null(VALIDATION_STATUS_LABEL_PATH)
+	if status_label == null:
+		return
+
+	if issues.is_empty():
+		status_label.hide()
+		return
+
+	var error_count: int = 0
+	var warning_count: int = 0
+	for issue in issues:
+		if issue.severity == BakeIssue.Severity.FATAL:
+			error_count += 1
+		elif issue.severity == BakeIssue.Severity.ERROR:
+			error_count += 1
+		else:
+			warning_count += 1
+
+	var parts: PackedStringArray = PackedStringArray()
+	if error_count > 0:
+		parts.append(str(error_count) + " error" + ("s" if error_count > 1 else ""))
+	if warning_count > 0:
+		parts.append(str(warning_count) + " warning" + ("s" if warning_count > 1 else ""))
+
+	status_label.text = "Validation: " + ", ".join(parts)
+	if error_count > 0:
+		status_label.add_theme_color_override("font_color", Color.RED)
+	elif warning_count > 0:
+		status_label.add_theme_color_override("font_color", Color.ORANGE)
+	else:
+		status_label.remove_theme_color_override("font_color")
+	status_label.show()
+
+
+## Switch to the Select tool when the user clicks the Select button.
+func _on_select_tool_button_pressed() -> void:
+	if tool_controller == null:
+		return
+	tool_controller.set_active_tool("select_tool")
+
+
+## Switch to the Brush tool when the user clicks the Brush button.
+func _on_brush_tool_button_pressed() -> void:
+	if tool_controller == null:
+		return
+	tool_controller.set_active_tool("brush_tool")
+
+
+## Handle brush type selection from the OptionButton.
+##
+## Each item id is the numeric `SemanticBrush.BrushType`, so the handler passes
+## it straight to the Brush tool. It only acts while the Brush tool is active;
+## a selection change at any other time is a no-op.
+func _on_brush_type_selected(index: int) -> void:
+	if tool_controller == null:
+		return
+	if not _is_brush_tool_active():
+		return
+	var option_button: OptionButton = get_node_or_null(BRUSH_TYPE_OPTION_BUTTON_PATH)
+	if option_button == null:
+		return
+	var brush_type: SemanticBrush.BrushType = BrushTypeOptions.brush_type_at(option_button, index)
+	if brush_type == SemanticBrush.BrushType.UNKNOWN:
+		return
+	var brush_tool: BrushTool = tool_controller.get_tool("brush_tool") as BrushTool
+	if brush_tool != null:
+		brush_tool.set_brush_type(brush_type)
+
+
+## Toggle the Select tool button on and off.
+##
+## Connected to `select_tool_button.toggled` in the scene. When the user
+## toggles the button, the corresponding tool is activated and the sibling
+## brush button is de-selected so the two remain mutually exclusive.
+func _on_select_tool_button_toggled(pressed: bool) -> void:
+	if pressed:
+		_on_select_tool_button_pressed()
+	var brush_tool_button: CheckButton = get_node_or_null(BRUSH_TOOL_BUTTON_PATH)
+	if brush_tool_button != null:
+		brush_tool_button.set_pressed_no_signal(false)
+	_update_tool_button_states()
+
+
+## Toggle the Brush tool button on and off.
+##
+## Connected to `brush_tool_button.toggled` in the scene. When the user
+## toggles the button, the corresponding tool is activated and the sibling
+## select button is de-selected so the two remain mutually exclusive.
+func _on_brush_tool_button_toggled(pressed: bool) -> void:
+	if pressed:
+		_on_brush_tool_button_pressed()
+	var select_tool_button: CheckButton = get_node_or_null(SELECT_TOOL_BUTTON_PATH)
+	if select_tool_button != null:
+		select_tool_button.set_pressed_no_signal(false)
+	_update_tool_button_states()
+
+
 ## Writes a toggle change to the show-grid preference.
 ##
 ## Connected to `show_grid_button.toggled` in editor_dock.tscn. No-op when the
@@ -105,6 +227,69 @@ func _on_show_preview_visible_toggled(pressed: bool) -> void:
 	if config == null:
 		return
 	config.set_preview_visible(pressed)
+
+
+## Return `true` if the Brush tool is currently the active tool.
+func _is_brush_tool_active() -> bool:
+	if tool_controller == null:
+		return false
+	return tool_controller.get_active_tool_id() == "brush_tool"
+
+
+## Populate the brush type OptionButton with registered descriptors.
+##
+## Item ids are brush types through `BrushTypeOptions`, so the selection handler
+## can map an index back to a type without relying on item order.
+func _populate_brush_type_options() -> void:
+	var option_button: OptionButton = get_node_or_null(BRUSH_TYPE_OPTION_BUTTON_PATH)
+	if option_button == null:
+		return
+	BrushTypeOptions.populate(option_button)
+
+
+## Sync tool button states with the active tool and the current editor context.
+##
+## Tool buttons are disabled when the edited scene is not an authoring room
+## (`is_authoring == false`) and mirror the controller's active tool. The brush
+## type OptionButton is shown only when the Brush tool is active and selects the
+## tool's current brush type.
+func _update_tool_button_states() -> void:
+	var select_tool_button: CheckButton = get_node_or_null(SELECT_TOOL_BUTTON_PATH)
+	var brush_tool_button: CheckButton = get_node_or_null(BRUSH_TOOL_BUTTON_PATH)
+	var option_button: OptionButton = get_node_or_null(BRUSH_TYPE_OPTION_BUTTON_PATH)
+
+	var is_authoring: bool = false
+	if _editor_context != null:
+		is_authoring = _editor_context.is_authoring
+
+	var active_id: String = ""
+	if tool_controller != null:
+		active_id = tool_controller.get_active_tool_id()
+
+	if select_tool_button != null:
+		select_tool_button.set_disabled(not is_authoring)
+		select_tool_button.set_pressed_no_signal(active_id == "select_tool")
+	if brush_tool_button != null:
+		brush_tool_button.set_disabled(not is_authoring)
+		brush_tool_button.set_pressed_no_signal(active_id == "brush_tool")
+
+	if option_button != null:
+		if is_authoring and active_id == "brush_tool":
+			_populate_brush_type_options()
+			var brush_tool: BrushTool = tool_controller.get_tool("brush_tool") as BrushTool
+			if brush_tool != null:
+				var item_index: int = BrushTypeOptions.index_of(
+					option_button, brush_tool.current_brush_type
+				)
+				if item_index >= 0:
+					option_button.select(item_index)
+			option_button.show()
+		else:
+			option_button.hide()
+
+	# Clear the validation display when not in authoring mode.
+	if not is_authoring:
+		set_validation_issues([])
 
 
 ## Builds the status label text from a context, falling back to "No scene".

@@ -9,10 +9,16 @@
 ##
 ## Subclasses override only the methods they need; every method has a safe
 ## default, so a bare `Tool` is fully functional. The base class carries no
-## signals, no editor-only dependency, and creates no scene nodes.
+## editor-only dependency and creates no scene nodes.
 @tool
 class_name Tool
 extends RefCounted
+
+## Emitted when the tool completes an edit that modifies the scene.
+##
+## The plugin connects to this signal so it can run validation and update
+## the dock after every brush creation, move, or deletion.
+signal edited
 
 ## Stable identifier for the base `Tool`.
 ##
@@ -37,6 +43,14 @@ func get_id() -> String:
 ## friendlier label.
 func get_name() -> String:
 	return get_script().get_global_name()
+
+
+## Emit `edited` so the plugin can react to a completed scene modification.
+##
+## Subclasses call this after the change is committed. The controller forwards
+## the signal, so a single connection in the plugin covers every tool.
+func notify_edited() -> void:
+	edited.emit()
 
 
 ## Called when this tool becomes active.

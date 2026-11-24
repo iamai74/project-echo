@@ -28,7 +28,7 @@ Milestone 3, **Tool System**, is implemented:
 
 - `Tool`, `ToolContext` and `ToolController` are plain `RefCounted` objects owned by the plugin.
 - The plugin forwards 2D viewport input and draw requests to the active tool and notifies it about scene changes.
-- No concrete editing tool is registered yet; tools are deferred to later milestones.
+- A tool reports a completed scene edit through `Tool.edited`, which `ToolController` forwards to the plugin.
 - The GUI verification steps are recorded but have not been observed by a human.
 
 Milestone 4, **Brush Registry and Extension API**, is implemented:
@@ -38,9 +38,18 @@ Milestone 4, **Brush Registry and Extension API**, is implemented:
 - `BrushRegistry.init()` registers the built-ins when the plugin is enabled; `get_descriptor()` returns a default descriptor for unregistered types so callers never receive `null`.
 - The registry is editor metadata only. Adding a genuinely new brush type still requires Core support: a `BrushType` value, collection handling and bake support.
 
+Milestone 5, **Brush Editing**, is implemented:
+
+- `SelectTool` selects a brush by clicking it, moves it by dragging in world space with optional grid snapping, and deletes it with the Delete key. Selection reuses the brush's existing `selected` property and its outline feedback.
+- `BrushTool` places brushes of the type chosen in the dock at a grid-snapped position, with a viewport placement preview in the brush's colour. Placement, move and delete are registered with `EditorUndoRedoManager`.
+- `EditorValidation` runs the Core `AuthoringBrushValidator` after an edit and turns a failed `SemanticBrush.is_valid_brush()` into a report issue; it does not re-implement brush rules.
+- The dock exposes Select/Brush tool buttons and a brush type picker whose item ids are the brush types (`BrushTypeOptions`).
+- `ToolController` deactivates the active tool outside authoring scenes and restores it when an authoring scene becomes active again.
+- The tools, the dock wiring and `EditorValidation` have headless GdUnit4 coverage. Clicking, dragging, live undo/redo and the picker inside the real editor have not yet been observed by a human; see the Stage 5 verification record.
+
 The dock builds on Godot's `EditorDock` class, which is marked experimental in Godot 4.7 and may change in future engine versions.
 
-See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md` and `docs/world_editor/verification/04_brush_registry_verification.md` for the verification records.
+See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md`, `docs/world_editor/verification/04_brush_registry_verification.md` and `docs/world_editor/verification/05_brush_editing_verification.md` for the verification records.
 
 ## 2. Goals
 
@@ -204,6 +213,19 @@ A future custom brush should be able to provide:
 - Any required validation or bake integration through Core contracts.
 
 The editor must not assume that every brush is a platform, wall, or background brush.
+
+### 6.2 Implemented editing tools
+
+`SelectTool` and `BrushTool` are registered by the plugin and share the `ToolContext` created in `_enter_tree()`.
+
+- `SelectTool` picks the topmost brush under the cursor, sets its existing `selected` property, moves it in world space while dragging, and deletes it. `selected` is a plain runtime property (not `@export`), so it is not saved into the scene file.
+- Viewport positions are converted with `EditorInterface.get_editor_viewport_2d().get_canvas_transform()`, so picking and dragging stay correct while the editor camera is panned, zoomed or rotated.
+- `BrushTool` creates the brush type held in `current_brush_type`. The concrete `Script` per type comes from an explicit map because GDScript cannot instantiate a class from an enum value. The tool only offers types the `BrushRegistry` marks as creatable.
+- Both tools register scene changes through `EditorUndoRedoManager` and report completion through `Tool.edited`.
+- The dock's brush type picker stores the brush type as each item id (`BrushTypeOptions`), so index and type cannot drift apart.
+- `EditorValidation` runs the Core `AuthoringBrushValidator` and converts a failed `SemanticBrush.is_valid_brush()` into a report issue. Brush-specific rules stay in Core.
+
+Only the headless parts of these tools are covered by tests. Picking, dragging, the preview and live undo/redo are GUI behaviours that still need an observed editor pass.
 
 ## 7. Configuration
 

@@ -6,18 +6,11 @@
 ## EditorSettings for three user-local preferences (show_grid, snap_enabled,
 ## show_preview).
 ##
-## The cell-size resolution is headless-testable: the injected WorldSettings and
-## the null-settings fallback are plain values. The boolean preferences are
-## stored in EditorSettings through EditorInterface.get_editor_settings(); that
-## call is unavailable in the headless GdUnit4 runtime — verified:
-## Engine.is_editor_hint() is false and EditorInterface.get_editor_settings()
-## raises a SCRIPT ERROR ("Nonexistent function"). Calling any preference getter
-## or setter therefore errors in a headless run, so the default-value,
-## invalid-data fallback and set/get round-trip assertions cannot execute here.
-## They are kept as skipped tests using the project's @TestCase(_do_skip)
-## convention (see test/unit/brush/test_brushes.gd) and are covered by the
-## Editor Configuration plan's manual Editor verification (Task 08), following
-## the headless-test convention in test/unit/editor/test_editor_context.gd.
+## Outside a running editor (the headless GdUnit4 runtime, where
+## Engine.is_editor_hint() is false) the preferences are stored in an in-memory
+## fallback, so defaults, invalid data and round-trips are all testable here.
+## Inside the editor the same tests exercise EditorSettings; before_test() and
+## after_test() snapshot and restore the user's saved values.
 extends GdUnitTestSuite
 
 const PREFERENCE_KEYS := [
@@ -91,24 +84,10 @@ func test_get_cell_size_falls_back_to_world_settings_default() -> void:
 	assert_int(config.get_cell_size()).is_equal(default_settings.tile_size)
 
 
-# --- Editor preferences (manual / EditorSettings) --------------------
-#
-## The three boolean preferences live in EditorSettings via
-## EditorInterface.get_editor_settings(), which is editor-only and unavailable
-## in the headless GdUnit4 runtime. Each assertion below is the intended
-## behaviour, kept and skipped for manual Editor verification (Task 08).
-## before_test()/after_test() snapshot and restore the user's values.
-
+# --- Editor preferences ----------------------------------------------
 
 ## When no preference value is saved, each getter returns its `true` default.
-func test_default_getters_return_true(
-	_do_skip := true,
-	_skip_reason := (
-		"EditorConfig's boolean getters read EditorSettings via EditorInterface.get_editor_settings(), "
-		+ "which is unavailable in the headless GdUnit4 runtime (Engine.is_editor_hint() is false; "
-		+ "the call raises a SCRIPT ERROR). Verify in the Editor GUI with no saved value, per Task 08."
-	),
-) -> void:
+func test_default_getters_return_true() -> void:
 	var config = auto_free(EditorConfig.new(World.settings))
 
 	assert_bool(config.is_grid_visible()).is_true()
@@ -117,31 +96,19 @@ func test_default_getters_return_true(
 
 
 ## A wrong-typed stored value falls back to the default instead of throwing.
-func test_invalid_type_falls_back_to_default(
-	_do_skip := true,
-	_skip_reason := (
-		"Storing a wrong-typed preference requires EditorSettings.set_setting, "
-		+ "unavailable in the headless GdUnit4 runtime. Verify in the Editor GUI that a non-bool "
-		+ "value makes the getter return its default, per Task 08."
-	),
-) -> void:
-	var settings: EditorSettings = EditorInterface.get_editor_settings()
-	settings.set_setting(EditorConfig.SHOW_GRID_KEY, "not_a_bool")
-
+func test_invalid_type_falls_back_to_default() -> void:
 	var config = auto_free(EditorConfig.new(World.settings))
+	if Engine.is_editor_hint():
+		var settings: EditorSettings = EditorInterface.get_editor_settings()
+		settings.set_setting(EditorConfig.SHOW_GRID_KEY, "not_a_bool")
+	else:
+		config._fallback_settings[EditorConfig.SHOW_GRID_KEY] = "not_a_bool"
 
 	assert_bool(config.is_grid_visible()).is_true()
 
 
 ## Setting a preference persists: a subsequent getter returns the written value.
-func test_preference_round_trip_persists(
-	_do_skip := true,
-	_skip_reason := (
-		"EditorSettings set/get round-trip is unavailable in the headless GdUnit4 runtime. "
-		+ "Verify in the Editor GUI that toggling a preference and reading it back reflects the "
-		+ "new value, per Task 08."
-	),
-) -> void:
+func test_preference_round_trip_persists() -> void:
 	var config = auto_free(EditorConfig.new(World.settings))
 
 	config.set_grid_visible(false)

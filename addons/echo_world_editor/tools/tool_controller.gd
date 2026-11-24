@@ -11,11 +11,20 @@
 class_name ToolController
 extends RefCounted
 
+## Emitted when the active tool completes an edit that modifies the scene.
+##
+## Forwarded from the active tool's `edited` signal so the plugin can
+## connect once instead of tracking tool switches.
+signal edited
+
 ## Registered tool instances, keyed by id.
 var _tools: Dictionary[String, Tool] = {}
 
 ## Id of the currently active tool, or empty string when none is active.
 var _active_id: String = ""
+
+## Id of the tool to restore when an authoring scene becomes active again.
+var _last_active_id: String = ""
 
 ## Currently active tool instance, or null when none is active.
 var _active: Tool = null
@@ -71,10 +80,13 @@ func set_active_tool(id: String) -> bool:
 
 	if _active != null:
 		_active.exit()
+		_disconnect_edited(_active)
 
 	tool.enter(_context)
+	_connect_edited(tool)
 	_active_id = id
 	_active = tool
+	_last_active_id = id
 	return true
 
 
@@ -121,17 +133,27 @@ func draw_over_viewport(viewport_control: Control) -> void:
 ## Notify the active tool of a scene change.
 ##
 ## If the new scene is not an authoring scene (`is_authoring == false`), the
-## active tool is deactivated. The plugin is responsible for refreshing
+## active tool is deactivated and its id is remembered. When an authoring scene
+## becomes active again, that tool is reactivated so the user keeps their tool
+## across scene switches. The plugin is responsible for refreshing
 ## `EditorContext` before calling this.
 func notify_scene_changed() -> void:
 	if _context == null or _context.editor_context == null:
 		return
 
+	if _context.editor_context.is_authoring:
+		if _active == null:
+			if not _last_active_id.is_empty():
+				set_active_tool(_last_active_id)
+		else:
+			_active.scene_changed()
+		return
+
 	if _active != null:
 		_active.scene_changed()
-
-	if _context.editor_context.is_authoring == false and _active != null:
+		_last_active_id = _active_id
 		_active.exit()
+		_disconnect_edited(_active)
 		_active = null
 		_active_id = ""
 
@@ -143,6 +165,26 @@ func notify_scene_changed() -> void:
 func cleanup() -> void:
 	if _active != null:
 		_active.exit()
+		_disconnect_edited(_active)
 	_active = null
 	_active_id = ""
+	_last_active_id = ""
 	_context = null
+
+
+## Connect the `edited` signal from a tool to this controller's forwarding.
+func _connect_edited(tool: Tool) -> void:
+	if tool.edited.is_connected(_forward_edited):
+		return
+	tool.edited.connect(_forward_edited)
+
+
+## Disconnect the `edited` signal from a tool.
+func _disconnect_edited(tool: Tool) -> void:
+	if tool.edited.is_connected(_forward_edited):
+		tool.edited.disconnect(_forward_edited)
+
+
+## Forward the active tool's `edited` signal.
+func _forward_edited() -> void:
+	edited.emit()
