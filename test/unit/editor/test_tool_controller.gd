@@ -39,6 +39,9 @@ class _ToolA extends Tool:
 		_draw_called = true
 		_draw_control = viewport_control
 
+	func select_marker(marker: MarkerBrush) -> void:
+		selection_changed.emit(marker)
+
 
 class _ToolB extends Tool:
 	var _enter_called: bool = false
@@ -52,6 +55,9 @@ class _ToolB extends Tool:
 
 	func exit() -> void:
 		_exit_called = true
+
+	func select_marker(marker: MarkerBrush) -> void:
+		selection_changed.emit(marker)
 
 
 class _RefusingTool extends Tool:
@@ -313,6 +319,67 @@ func test_edited_signal_disconnects_on_deactivation() -> void:
 	_tool_a.notify_edited()
 
 	assert_int(received[0]).is_equal(0)
+
+
+# --- Selection signal forwarding ---
+
+## The controller forwards the active tool's `selection_changed` signal.
+func test_selection_changed_is_forwarded_from_active_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var received: Array = []
+	_controller.selection_changed.connect(
+		func(marker: MarkerBrush) -> void: received.append(marker)
+	)
+	var marker: MarkerBrush = auto_free(MarkerBrush.new())
+
+	_tool_a.select_marker(marker)
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_equal(marker)
+
+
+## An inactive tool's selection change is not forwarded.
+func test_selection_changed_is_not_forwarded_from_inactive_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var received: Array = []
+	_controller.selection_changed.connect(
+		func(marker: MarkerBrush) -> void: received.append(marker)
+	)
+
+	_tool_b.select_marker(null)
+
+	assert_array(received).has_size(0)
+
+
+## Activating another tool announces an empty selection so the dock stops
+## editing a marker the new tool does not track.
+func test_activating_tool_emits_empty_selection() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var received: Array = []
+	_controller.selection_changed.connect(
+		func(marker: MarkerBrush) -> void: received.append(marker)
+	)
+
+	_controller.set_active_tool("test_tool_b")
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_null()
+
+
+## Leaving authoring mode announces an empty selection.
+func test_leaving_authoring_scene_emits_empty_selection() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var received: Array = []
+	_controller.selection_changed.connect(
+		func(marker: MarkerBrush) -> void: received.append(marker)
+	)
+
+	var editor_context: EditorContext = _controller.get_context().editor_context
+	editor_context.is_authoring = false
+	_controller.notify_scene_changed()
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_null()
 
 
 # --- Cleanup ---

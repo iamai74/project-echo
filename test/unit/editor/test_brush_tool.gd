@@ -320,6 +320,81 @@ func test_constraint_not_violated_for_marker_at_default_size() -> void:
 	assert_int(size.y).is_equal(1)
 
 
+# --- Regression: MarkerBrush placement ---
+
+## Stage 6 introduced MarkerBrush support. These tests confirm BrushTool
+## resolves and handles MarkerBrush correctly via BRUSH_TYPE_MAP.
+
+func test_brush_type_map_marker_resolves_to_marker_brush_script() -> void:
+	var script: Script = _brush_tool.get_brush_script(SemanticBrush.BrushType.MARKER)
+
+	assert_object(script).is_not_null()
+	# Instantiate to confirm it is a MarkerBrush.
+	var instance: MarkerBrush = script.new() as MarkerBrush
+	assert_object(instance).is_not_null()
+	assert_bool(instance is MarkerBrush).is_true()
+	instance.free()
+
+
+func test_marker_brush_preview_fill_color_is_semi_transparent_orange() -> void:
+	_brush_tool.set_brush_type(SemanticBrush.BrushType.MARKER)
+	var color: Color = _brush_tool.get_preview_fill_color()
+
+	# MarkerBrush defaults to ENEMY_SPAWN (orange) with FILL_ALPHA = 0.3.
+	assert_float(color.a).is_less(0.5)
+	assert_float(color.a).is_greater(0.0)
+	# Orange: R > G and R > B
+	assert_float(color.r).is_greater(color.g)
+	assert_float(color.r).is_greater(color.b)
+
+
+func test_marker_brush_fill_color_enemy_spawn_is_orange() -> void:
+	var brush := MarkerBrush.new()
+	brush.marker_type = MarkerType.Value.ENEMY_SPAWN
+	var fill: Color = brush.get_fill_color()
+	var outline: Color = brush.get_outline_color()
+
+	# Orange: (1, 0.5, 0, 1) — R is max
+	assert_float(fill.r).is_greater(fill.g)
+	assert_float(fill.r).is_greater(fill.b)
+	assert_float(outline.r).is_equal(fill.r)
+	brush.free()
+
+
+func test_marker_brush_fill_color_loot_spawn_is_gold() -> void:
+	var brush := MarkerBrush.new()
+	brush.marker_type = MarkerType.Value.LOOT_SPAWN
+	var fill: Color = brush.get_fill_color()
+
+	# Gold is a warm yellow: R and G are high and close, B is low.
+	assert_float(fill.r).is_greater(fill.b)
+	assert_float(fill.g).is_greater(fill.b)
+	brush.free()
+
+
+func test_marker_brush_fill_color_checkpoint_is_cyan() -> void:
+	var brush := MarkerBrush.new()
+	brush.marker_type = MarkerType.Value.CHECKPOINT
+	var fill: Color = brush.get_fill_color()
+
+	# Cyan: (0, 1, 1, 1) — G and B are max, R is zero.
+	assert_float(fill.r).is_equal(0.0)
+	assert_float(fill.g).is_equal(1.0)
+	assert_float(fill.b).is_equal(1.0)
+	brush.free()
+
+
+func test_marker_brush_fill_alpha_is_constant() -> void:
+	# Every marker type uses the same FILL_ALPHA = 0.3.
+	for mt in [MarkerType.Value.ENEMY_SPAWN, MarkerType.Value.LOOT_SPAWN, MarkerType.Value.CHECKPOINT]:
+		var brush := MarkerBrush.new()
+		brush.marker_type = mt
+		var fill: Color = brush.get_fill_color()
+		assert_float(fill.a).is_less(0.5)
+		assert_float(fill.a).is_greater(0.0)
+		brush.free()
+
+
 # --- Helpers ---
 
 ## Build a ToolContext suitable for headless tests: real EditorContext and

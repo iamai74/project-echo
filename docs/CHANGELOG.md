@@ -1,3 +1,14 @@
+## 2026-11-26
+
+- Implemented the Echo World Editor Marker Editing milestone:
+  - `MarkerTool` places `MarkerBrush` nodes of the selected `MarkerType.Value` at a grid-snapped position, with a type-coloured preview, undo/redo and `can_create()` rejecting out-of-range types
+  - the dock has a `MarkerPlacement` type picker and a separate Marker Properties editor for `marker_type`, `content_id` and `marker_id`; the two pickers are separate controls so choosing a placement type never edits a selected marker
+  - property edits use `EditorUndoRedoManager` with `MERGE_ENDS`, so consecutive keystrokes merge into one undo step
+  - `Tool.selection_changed` carries the selected marker to the dock; `ToolController` announces an empty selection when the active tool changes or authoring mode ends
+  - `EditorValidation` runs `MarkerPlacementValidator` on data built by `BakeMarkersStep` and `WallBakeProcessor`, so the plugin does not duplicate bake logic; marker size is reported once
+- Added marker, selection-forwarding and marker-validation cases to `test/unit/editor/` (1006 headless cases pass) and kept `gdlint` clean for the addon and editor tests.
+- Updated `world_editor/World Editor Architecture.md` and the marker editing plan.
+
 ## 2026-11-22
 
 - Implemented and verified the Echo World Editor Brush Registry milestone:

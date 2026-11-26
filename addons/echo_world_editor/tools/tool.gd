@@ -20,6 +20,13 @@ extends RefCounted
 ## the dock after every brush creation, move, or deletion.
 signal edited
 
+## Emitted when the selection changes.
+##
+## `marker` is the newly selected `MarkerBrush`, or `null` when the selection
+## is cleared or the selected brush is not a marker. The plugin forwards this
+## to the dock so it can show or hide the marker property editor.
+signal selection_changed(marker: MarkerBrush)
+
 ## Stable identifier for the base `Tool`.
 ##
 ## GDScript does not let a subclass redeclare an inherited constant, so a

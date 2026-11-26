@@ -17,6 +17,7 @@ const ToolContextScript = preload("res://addons/echo_world_editor/tools/tool_con
 const BrushRegistryScript = preload("res://addons/echo_world_editor/brush_registry.gd")
 const SelectToolScript = preload("res://addons/echo_world_editor/tools/select_tool.gd")
 const BrushToolScript = preload("res://addons/echo_world_editor/tools/brush_tool.gd")
+const MarkerToolScript = preload("res://addons/echo_world_editor/tools/marker_tool.gd")
 const EditorValidationScript = preload("res://addons/echo_world_editor/validation/editor_validation.gd")
 
 var context: EditorContext = null
@@ -40,11 +41,15 @@ func _enter_tree() -> void:
 
 	tool_controller.register_tool(SelectToolScript.new())
 	tool_controller.register_tool(BrushToolScript.new())
+	tool_controller.register_tool(MarkerToolScript.new())
 
 	_validation = EditorValidationScript.new()
 
 	# Run validation whenever a tool finishes an edit.
 	tool_controller.edited.connect(_on_tool_edited)
+
+	# Route selection changes from the active tool to the dock.
+	tool_controller.selection_changed.connect(_on_tool_selection_changed)
 
 	dock = EditorDockScene.instantiate() as EchoWorldEditorDock
 	dock.title = EchoWorldEditorDock.TITLE
@@ -76,6 +81,8 @@ func _exit_tree() -> void:
 	if tool_controller != null:
 		if tool_controller.edited.is_connected(_on_tool_edited):
 			tool_controller.edited.disconnect(_on_tool_edited)
+		if tool_controller.selection_changed.is_connected(_on_tool_selection_changed):
+			tool_controller.selection_changed.disconnect(_on_tool_selection_changed)
 		tool_controller.cleanup()
 		tool_controller = null
 
@@ -151,6 +158,19 @@ func _forward_canvas_draw_over_viewport(viewport_control: Control) -> void:
 ## any issues found.
 func _on_tool_edited() -> void:
 	_run_validation()
+
+
+## Forward a selection change from the active tool to the dock.
+##
+## A non-null marker populates the dock's Marker Properties section; a null
+## marker clears it.
+func _on_tool_selection_changed(marker: MarkerBrush) -> void:
+	if dock == null:
+		return
+	if marker == null:
+		dock.clear_selected_marker()
+	else:
+		dock.set_selected_marker(marker)
 
 
 ## Called when the scene changes; runs validation on the new scene.

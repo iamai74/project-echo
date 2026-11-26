@@ -47,9 +47,18 @@ Milestone 5, **Brush Editing**, is implemented:
 - `ToolController` deactivates the active tool outside authoring scenes and restores it when an authoring scene becomes active again.
 - The tools, the dock wiring and `EditorValidation` have headless GdUnit4 coverage. Clicking, dragging, live undo/redo and the picker inside the real editor have not yet been observed by a human; see the Stage 5 verification record.
 
+Milestone 6, **Marker Editing**, is implemented:
+
+- `MarkerTool` places `MarkerBrush` nodes of the type chosen in the dock at a grid-snapped position, with a type-coloured placement preview and undo/redo. Out-of-range marker types are rejected before a brush is created.
+- The dock has a `MarkerPlacement` picker for the type of the next marker and a separate Marker Properties section for the selected marker's `marker_type`, `content_id` and `marker_id`.
+- Property edits go through `EditorUndoRedoManager` with `MERGE_ENDS`, so typing an id leaves one undo step instead of one per keystroke.
+- `SelectTool` and `MarkerTool` report the selected marker through `Tool.selection_changed`, which `ToolController` forwards to the dock. Switching tools or leaving an authoring scene announces an empty selection, so the property editor never edits a marker the active tool does not track.
+- `EditorValidation` now also runs `MarkerPlacementValidator`. The semantic data it validates is built by the Core `BakeMarkersStep` and `WallBakeProcessor`, so the plugin still does not duplicate bake logic. Marker size is reported once.
+- The tools, the dock wiring, `MarkerTypeOptions`, the selection forwarding and the validation chain have headless GdUnit4 coverage. Clicking, live undo/redo and the dock sections inside the real editor have not yet been observed by a human.
+
 The dock builds on Godot's `EditorDock` class, which is marked experimental in Godot 4.7 and may change in future engine versions.
 
-See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md`, `docs/world_editor/verification/04_brush_registry_verification.md` and `docs/world_editor/verification/05_brush_editing_verification.md` for the verification records.
+See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md`, `docs/world_editor/verification/04_brush_registry_verification.md` and `docs/world_editor/verification/05_brush_editing_verification.md` for the verification records. The marker editing plan and its manual checks are in `docs/world_editor/implementation/06_marker_editing_plan.md`.
 
 ## 2. Goals
 

@@ -1,10 +1,9 @@
 ## EditorValidation unit tests.
 ##
-## Verifies that the validation wrapper correctly invokes Core
-## `AuthoringBrushValidator` and returns the expected issues for different
-## brush configurations. Only grid-alignment and brush-type checks are tested
-## here; full bake validation (marker placement, topology, connection points)
-## is deferred to the bake pipeline.
+## Verifies that the validation wrapper correctly invokes the Core
+## `AuthoringBrushValidator` and `MarkerPlacementValidator` and returns the
+## expected issues for different brush configurations. Topology and connection
+## validation stay in the bake pipeline and are covered by the bake tests.
 extends GdUnitTestSuite
 
 const PlatformBrushScript: Script = preload(
@@ -117,27 +116,71 @@ func test_only_unaligned_brush_is_reported() -> void:
 	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.ERROR)
 
 
-# --- MarkerBrush size validation ---
+# --- Marker placement validation ---
 
-## A MarkerBrush with size 2x2 is reported as a non-1x1 error.
+## A MarkerBrush with size 2x2 is reported once by MarkerPlacementValidator.
 func test_marker_brush_wrong_size_reports_error() -> void:
-	var root = auto_free(Node2D.new())
+	var root = auto_free(_create_room())
 	var brush = auto_free(_create_marker_brush())
 	brush.position = Vector2(32.0, 32.0)
 	brush.size = Vector2i(2, 2)
+	brush.content_id = &"slime"
 	root.add_child(brush)
 
 	var issues: Array[BakeIssue] = _validation.validate_scene(root)
 
-	assert_int(issues.size()).is_greater_equal(1)
-	var has_invalid_brush_error: bool = false
-	for issue in issues:
-		if issue.severity != BakeIssue.Severity.ERROR:
-			continue
-		if "not a valid brush" in issue.message and "2x2" in issue.message:
-			has_invalid_brush_error = true
-			break
-	assert_bool(has_invalid_brush_error).is_true()
+	assert_int(issues.size()).is_equal(1)
+	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.ERROR)
+	assert_bool(issues[0].message.find("not 1x1") >= 0).is_true()
+
+
+## A marker without a content_id is reported after placement.
+func test_marker_without_content_id_reports_error() -> void:
+	var root = auto_free(_create_room())
+	var brush = auto_free(_create_marker_brush())
+	brush.position = Vector2(32.0, 32.0)
+	root.add_child(brush)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	assert_bool(issues[0].message.find("content_id") >= 0).is_true()
+
+
+## A marker inside a wall cell is reported using the wall data the bake
+## processor produces.
+func test_marker_inside_wall_reports_error() -> void:
+	var root = auto_free(_create_room())
+	var wall = auto_free(_create_wall_brush())
+	wall.position = Vector2(32.0, 32.0)
+	root.add_child(wall)
+	var marker = auto_free(_create_marker_brush())
+	marker.position = Vector2(32.0, 32.0)
+	marker.content_id = &"slime"
+	root.add_child(marker)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	assert_bool(issues[0].message.find("inside a wall") >= 0).is_true()
+
+
+## Two markers of the same type on the same cell are reported.
+func test_duplicate_marker_type_and_position_reports_error() -> void:
+	var root = auto_free(_create_room())
+	var first = auto_free(_create_marker_brush())
+	first.position = Vector2(32.0, 32.0)
+	first.content_id = &"slime"
+	root.add_child(first)
+	var second = auto_free(_create_marker_brush())
+	second.position = Vector2(32.0, 32.0)
+	second.content_id = &"bat"
+	root.add_child(second)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	assert_bool(issues[0].message.find("duplicate type and position") >= 0).is_true()
 
 
 ## A ConnectionPointBrush whose size contradicts its side is reported through
@@ -225,6 +268,13 @@ func test_unaligned_base_brush_reports_issues() -> void:
 
 
 # --- Helpers ---
+
+## Build a room root with bounds large enough for the test brushes.
+func _create_room() -> RoomAuthoring:
+	var root := RoomAuthoring.new()
+	root.room_bounds = Rect2i(0, 0, 8, 8)
+	return root
+
 
 func _create_platform_brush() -> SemanticBrush:
 	return PlatformBrushScript.new()

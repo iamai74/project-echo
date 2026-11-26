@@ -20,6 +20,7 @@ var _select_tool: SelectTool = null
 var _context: ToolContext = null
 var _brush_a: _TestBrush = null
 var _brush_b: _TestBrush = null
+var _marker_brush: MarkerBrush = null
 
 
 func before_test() -> void:
@@ -34,6 +35,10 @@ func before_test() -> void:
 	_brush_b.position = Vector2(64, 64)
 	_brush_b.size = Vector2i(2, 2)
 	_brush_b.enabled = true
+	_marker_brush = MarkerBrush.new()
+	_marker_brush.position = Vector2(32, 32)
+	_marker_brush.size = Vector2i.ONE
+	_marker_brush.enabled = true
 
 
 func after_test() -> void:
@@ -43,6 +48,9 @@ func after_test() -> void:
 	if _brush_b != null:
 		_brush_b.queue_free()
 		_brush_b = null
+	if _marker_brush != null:
+		_marker_brush.queue_free()
+		_marker_brush = null
 	_select_tool = null
 	_context = null
 
@@ -376,6 +384,106 @@ func test_delete_key_no_crash_when_brush_has_no_parent() -> void:
 
 	assert_bool(_select_tool.process_input(event)).is_true()
 	assert_bool(_select_tool.has_selection()).is_false()
+
+
+# --- Regression: MarkerBrush selection ---
+
+## Stage 6 introduced `selection_changed` and MarkerBrush support.
+## These tests confirm SelectTool still works with MarkerBrush nodes.
+
+func test_select_marker_brush_sets_selected_true() -> void:
+	_select_tool.select_brush(_marker_brush)
+
+	assert_bool(_marker_brush.selected).is_true()
+
+
+func test_clear_selection_resets_marker_brush_selected() -> void:
+	_select_tool.select_brush(_marker_brush)
+	_select_tool.clear_selection()
+
+	assert_bool(_marker_brush.selected).is_false()
+	assert_bool(_select_tool.has_selection()).is_false()
+
+
+func test_get_selected_brushes_returns_marker_brush() -> void:
+	_select_tool.select_brush(_marker_brush)
+
+	var selected: Array[SemanticBrush] = _select_tool.get_selected_brushes()
+	assert_array(selected).has_size(1)
+	assert_object(selected[0]).is_equal(_marker_brush)
+	assert_bool(selected[0] is MarkerBrush).is_true()
+
+
+func test_escape_key_clears_marker_brush_selection() -> void:
+	_select_tool.select_brush(_marker_brush)
+
+	var event := InputEventKey.new()
+	event.keycode = KEY_ESCAPE
+	event.pressed = true
+
+	assert_bool(_select_tool.process_input(event)).is_true()
+	assert_bool(_marker_brush.selected).is_false()
+	assert_bool(_select_tool.has_selection()).is_false()
+
+
+func test_delete_key_removes_marker_brush_from_parent() -> void:
+	var parent := Node2D.new()
+	parent.add_child(_marker_brush)
+	_select_tool.select_brush(_marker_brush)
+
+	var child_count_before: int = parent.get_child_count()
+
+	var event := InputEventKey.new()
+	event.keycode = KEY_DELETE
+	event.pressed = true
+
+	assert_bool(_select_tool.process_input(event)).is_true()
+	assert_bool(_select_tool.has_selection()).is_false()
+	assert_int(parent.get_child_count()).is_equal(child_count_before - 1)
+
+	parent.free()
+
+
+# --- Selection signal ---
+
+## Selecting a MarkerBrush emits the marker so the dock can edit its properties.
+func test_selecting_marker_emits_marker() -> void:
+	var received: Array = []
+	_select_tool.selection_changed.connect(
+		func(marker: MarkerBrush) -> void: received.append(marker)
+	)
+
+	_select_tool.select_brush(_marker_brush)
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_equal(_marker_brush)
+
+
+## Selecting a non-marker brush emits null because there is no marker to edit.
+func test_selecting_non_marker_emits_null() -> void:
+	var received: Array = []
+	_select_tool.selection_changed.connect(
+		func(marker: MarkerBrush) -> void: received.append(marker)
+	)
+
+	_select_tool.select_brush(_brush_a)
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_null()
+
+
+## Clearing the selection emits null once.
+func test_clear_selection_emits_null() -> void:
+	_select_tool.select_brush(_marker_brush)
+	var received: Array = []
+	_select_tool.selection_changed.connect(
+		func(marker: MarkerBrush) -> void: received.append(marker)
+	)
+
+	_select_tool.clear_selection()
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_null()
 
 
 # --- Helpers ---

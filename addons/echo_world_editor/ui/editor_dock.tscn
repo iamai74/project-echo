@@ -42,8 +42,40 @@ text = "Select"
 [node name="brush_tool_button" type="CheckButton" parent="VBoxContainer"]
 text = "Brush"
 
+[node name="marker_tool_button" type="CheckButton" parent="VBoxContainer"]
+text = "Marker"
+
 [node name="brush_type_option_button" type="OptionButton" parent="VBoxContainer"]
 visible = false
+
+[node name="MarkerPlacement" type="VBoxContainer" parent="VBoxContainer"]
+visible = false
+
+[node name="marker_type_label" type="Label" parent="VBoxContainer/MarkerPlacement"]
+text = "Marker Type"
+
+[node name="marker_type_option_button" type="OptionButton" parent="VBoxContainer/MarkerPlacement"]
+
+[node name="MarkerProperties" type="VBoxContainer" parent="VBoxContainer"]
+visible = false
+
+[node name="marker_properties_label" type="Label" parent="VBoxContainer/MarkerProperties"]
+text = "Marker Properties"
+
+[node name="marker_property_type_label" type="Label" parent="VBoxContainer/MarkerProperties"]
+text = "Type"
+
+[node name="marker_property_type_option_button" type="OptionButton" parent="VBoxContainer/MarkerProperties"]
+
+[node name="content_id_label" type="Label" parent="VBoxContainer/MarkerProperties"]
+text = "Content ID"
+
+[node name="content_id_line_edit" type="LineEdit" parent="VBoxContainer/MarkerProperties"]
+
+[node name="marker_id_label" type="Label" parent="VBoxContainer/MarkerProperties"]
+text = "Marker ID"
+
+[node name="marker_id_line_edit" type="LineEdit" parent="VBoxContainer/MarkerProperties"]
 
 [node name="validation_section_label" type="Label" parent="VBoxContainer"]
 text = "Validation"
@@ -56,4 +88,9 @@ visible = false
 [connection signal="toggled" from="VBoxContainer/show_preview_button" to="." method="_on_show_preview_visible_toggled"]
 [connection signal="toggled" from="VBoxContainer/select_tool_button" to="." method="_on_select_tool_button_toggled"]
 [connection signal="toggled" from="VBoxContainer/brush_tool_button" to="." method="_on_brush_tool_button_toggled"]
+[connection signal="toggled" from="VBoxContainer/marker_tool_button" to="." method="_on_marker_tool_button_toggled"]
 [connection signal="item_selected" from="VBoxContainer/brush_type_option_button" to="." method="_on_brush_type_selected"]
+[connection signal="item_selected" from="VBoxContainer/MarkerPlacement/marker_type_option_button" to="." method="_on_marker_type_selected"]
+[connection signal="item_selected" from="VBoxContainer/MarkerProperties/marker_property_type_option_button" to="." method="_on_marker_property_type_selected"]
+[connection signal="text_changed" from="VBoxContainer/MarkerProperties/content_id_line_edit" to="." method="_on_content_id_changed"]
+[connection signal="text_changed" from="VBoxContainer/MarkerProperties/marker_id_line_edit" to="." method="_on_marker_id_changed"]

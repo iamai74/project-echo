@@ -17,6 +17,12 @@ extends RefCounted
 ## connect once instead of tracking tool switches.
 signal edited
 
+## Emitted when the active tool's selection changes.
+##
+## Forwarded from the active tool's `selection_changed` signal so the plugin
+## can connect once instead of tracking tool switches.
+signal selection_changed(marker: MarkerBrush)
+
 ## Registered tool instances, keyed by id.
 var _tools: Dictionary[String, Tool] = {}
 
@@ -81,12 +87,19 @@ func set_active_tool(id: String) -> bool:
 	if _active != null:
 		_active.exit()
 		_disconnect_edited(_active)
+		_disconnect_selection_changed(_active)
 
 	tool.enter(_context)
 	_connect_edited(tool)
+	_connect_selection_changed(tool)
 	_active_id = id
 	_active = tool
 	_last_active_id = id
+
+	# The previous tool's selection belonged to that tool. Announce an empty
+	# selection so the dock does not keep editing a marker the new tool does
+	# not track.
+	selection_changed.emit(null)
 	return true
 
 
@@ -154,8 +167,10 @@ func notify_scene_changed() -> void:
 		_last_active_id = _active_id
 		_active.exit()
 		_disconnect_edited(_active)
+		_disconnect_selection_changed(_active)
 		_active = null
 		_active_id = ""
+		selection_changed.emit(null)
 
 
 ## Clean up the controller state.
@@ -166,6 +181,7 @@ func cleanup() -> void:
 	if _active != null:
 		_active.exit()
 		_disconnect_edited(_active)
+		_disconnect_selection_changed(_active)
 	_active = null
 	_active_id = ""
 	_last_active_id = ""
@@ -188,3 +204,21 @@ func _disconnect_edited(tool: Tool) -> void:
 ## Forward the active tool's `edited` signal.
 func _forward_edited() -> void:
 	edited.emit()
+
+
+## Connect the `selection_changed` signal from a tool to this controller's forwarding.
+func _connect_selection_changed(tool: Tool) -> void:
+	if tool.selection_changed.is_connected(_forward_selection_changed):
+		return
+	tool.selection_changed.connect(_forward_selection_changed)
+
+
+## Disconnect the `selection_changed` signal from a tool.
+func _disconnect_selection_changed(tool: Tool) -> void:
+	if tool.selection_changed.is_connected(_forward_selection_changed):
+		tool.selection_changed.disconnect(_forward_selection_changed)
+
+
+## Forward the active tool's `selection_changed` signal.
+func _forward_selection_changed(marker: MarkerBrush) -> void:
+	selection_changed.emit(marker)

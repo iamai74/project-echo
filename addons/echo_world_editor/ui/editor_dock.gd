@@ -29,7 +29,16 @@ const CELL_SIZE_LABEL_PATH: String = "VBoxContainer/cell_size_label"
 
 const SELECT_TOOL_BUTTON_PATH: String = "VBoxContainer/select_tool_button"
 const BRUSH_TOOL_BUTTON_PATH: String = "VBoxContainer/brush_tool_button"
+const MARKER_TOOL_BUTTON_PATH: String = "VBoxContainer/marker_tool_button"
 const BRUSH_TYPE_OPTION_BUTTON_PATH: String = "VBoxContainer/brush_type_option_button"
+const MARKER_PLACEMENT_SECTION_PATH: String = "VBoxContainer/MarkerPlacement"
+const MARKER_TYPE_OPTION_BUTTON_PATH: String = "VBoxContainer/MarkerPlacement/marker_type_option_button"
+const MARKER_PROPS_SECTION_PATH: String = "VBoxContainer/MarkerProperties"
+const MARKER_PROPERTY_TYPE_OPTION_BUTTON_PATH: String = (
+	"VBoxContainer/MarkerProperties/marker_property_type_option_button"
+)
+const CONTENT_ID_LINE_EDIT_PATH: String = "VBoxContainer/MarkerProperties/content_id_line_edit"
+const MARKER_ID_LINE_EDIT_PATH: String = "VBoxContainer/MarkerProperties/marker_id_line_edit"
 
 const VALIDATION_STATUS_LABEL_PATH: String = "VBoxContainer/validation_status_label"
 
@@ -45,6 +54,19 @@ var tool_controller: ToolController = null
 
 ## Cached editor context for button enable/disable state.
 var _editor_context: EditorContext = null
+
+## Emitted after the dock changed an authoring node.
+##
+## Placement and selection changes reach the plugin through the tool signals.
+## A property edit happens in the dock with no tool involved, so this signal
+## tells the plugin to re-run validation and refresh the issue list.
+signal marker_edited
+
+## Tracks the currently selected MarkerBrush for property editing.
+var _selected_marker: MarkerBrush = null
+
+## Guard against feedback loops while populating fields from a selected marker.
+var _populating_fields: bool = false
 
 
 ## Sets the title and status labels from the given context.
@@ -95,6 +117,77 @@ func clear() -> void:
 func set_tool_controller(controller: ToolController) -> void:
 	tool_controller = controller
 	_update_tool_button_states()
+
+
+## Store the selected MarkerBrush and refresh the dock.
+##
+## The Marker Properties section is shown by `_update_tool_button_states()`,
+## which owns every section's visibility, so this method only records state.
+func set_selected_marker(marker: MarkerBrush) -> void:
+	_selected_marker = marker
+	_update_tool_button_states()
+
+
+## Clear the selected MarkerBrush and refresh the dock.
+func clear_selected_marker() -> void:
+	_selected_marker = null
+	_update_tool_button_states()
+
+
+## Populate the Marker Properties fields from the currently selected marker.
+## Uses `_populating_fields` guard to prevent feedback loops with signal handlers.
+func _populate_marker_fields() -> void:
+	if _selected_marker == null or not is_instance_valid(_selected_marker):
+		return
+	_populating_fields = true
+	var marker_type_option: OptionButton = get_node_or_null(MARKER_PROPERTY_TYPE_OPTION_BUTTON_PATH)
+	if marker_type_option != null:
+		if marker_type_option.item_count == 0:
+			MarkerTypeOptions.populate(marker_type_option)
+		var item_index: int = MarkerTypeOptions.index_of(
+			marker_type_option, _selected_marker.marker_type
+		)
+		if item_index >= 0:
+			marker_type_option.select(item_index)
+	var content_id_edit: LineEdit = get_node_or_null(CONTENT_ID_LINE_EDIT_PATH)
+	if content_id_edit != null:
+		content_id_edit.set_text(String(_selected_marker.content_id))
+	var marker_id_edit: LineEdit = get_node_or_null(MARKER_ID_LINE_EDIT_PATH)
+	if marker_id_edit != null:
+		marker_id_edit.set_text(String(_selected_marker.marker_id))
+	_populating_fields = false
+
+
+## Return the editor undo/redo manager, or `null` in headless contexts.
+func _get_editor_undo_redo() -> Variant:
+	if tool_controller == null:
+		return null
+	var context: ToolContext = tool_controller.get_context()
+	if context == null or context.editor_interface == null:
+		return null
+	return context.editor_interface.get_editor_undo_redo()
+
+
+## Apply a property change to the selected marker through undo/redo.
+##
+## Consecutive edits of the same property are merged into one undo step, so
+## typing a `content_id` does not leave one action per keystroke. Falls back to
+## direct assignment when the undo/redo manager is unavailable.
+func _apply_marker_property(property: String, value: Variant) -> void:
+	if _selected_marker == null or not is_instance_valid(_selected_marker):
+		return
+	var old_value: Variant = _selected_marker.get(property)
+	if old_value == value:
+		return
+	var undo_redo: Variant = _get_editor_undo_redo()
+	if undo_redo == null:
+		_selected_marker.set(property, value)
+		return
+	undo_redo.create_action("Change " + property, UndoRedo.MERGE_ENDS)
+	undo_redo.add_do_property(_selected_marker, property, value)
+	undo_redo.add_undo_property(_selected_marker, property, old_value)
+	undo_redo.commit_action()
+	marker_edited.emit()
 
 
 ## Display validation issue counts and status in the dock.
@@ -150,6 +243,13 @@ func _on_brush_tool_button_pressed() -> void:
 	tool_controller.set_active_tool("brush_tool")
 
 
+## Switch to the Marker tool when the user clicks the Marker button.
+func _on_marker_tool_button_pressed() -> void:
+	if tool_controller == null:
+		return
+	tool_controller.set_active_tool("marker_tool")
+
+
 ## Handle brush type selection from the OptionButton.
 ##
 ## Each item id is the numeric `SemanticBrush.BrushType`, so the handler passes
@@ -171,14 +271,84 @@ func _on_brush_type_selected(index: int) -> void:
 		brush_tool.set_brush_type(brush_type)
 
 
+## Handle marker type selection for the next placed marker.
+##
+## This picker only drives placement, so it never edits an existing marker.
+## It acts while the Marker tool is active; a selection change at any other
+## time is a no-op.
+func _on_marker_type_selected(index: int) -> void:
+	if tool_controller == null or not _is_marker_tool_active():
+		return
+	var option_button: OptionButton = get_node_or_null(MARKER_TYPE_OPTION_BUTTON_PATH)
+	if option_button == null:
+		return
+	var marker_tool: MarkerTool = tool_controller.get_tool("marker_tool") as MarkerTool
+	if marker_tool != null:
+		marker_tool.set_marker_type(MarkerTypeOptions.marker_type_at(option_button, index))
+
+
+## Handle marker type selection in the Marker Properties editor.
+##
+## Writes the chosen type to the selected marker via undo/redo. No-op when no
+## marker is selected or when fields are being populated programmatically.
+func _on_marker_property_type_selected(index: int) -> void:
+	if _populating_fields or _selected_marker == null:
+		return
+	var option_button: OptionButton = get_node_or_null(MARKER_PROPERTY_TYPE_OPTION_BUTTON_PATH)
+	if option_button == null:
+		return
+	_apply_marker_property("marker_type", MarkerTypeOptions.marker_type_at(option_button, index))
+
+
+## Handle content_id text changes from the LineEdit.
+##
+## Writes the new value to the selected marker via undo/redo. No-op when no
+## marker is selected or when fields are being populated programmatically.
+func _on_content_id_changed(text: String) -> void:
+	if _populating_fields or _selected_marker == null:
+		return
+	_apply_marker_property("content_id", StringName(text))
+
+
+## Handle marker_id text changes from the LineEdit.
+##
+## Writes the new value to the selected marker via undo/redo. No-op when no
+## marker is selected or when fields are being populated programmatically.
+func _on_marker_id_changed(text: String) -> void:
+	if _populating_fields or _selected_marker == null:
+		return
+	_apply_marker_property("marker_id", StringName(text))
+
+
 ## Toggle the Select tool button on and off.
 ##
 ## Connected to `select_tool_button.toggled` in the scene. When the user
 ## toggles the button, the corresponding tool is activated and the sibling
-## brush button is de-selected so the two remain mutually exclusive.
+## brush and marker buttons are de-selected so the three remain mutually
+## exclusive.
 func _on_select_tool_button_toggled(pressed: bool) -> void:
 	if pressed:
 		_on_select_tool_button_pressed()
+	var brush_tool_button: CheckButton = get_node_or_null(BRUSH_TOOL_BUTTON_PATH)
+	if brush_tool_button != null:
+		brush_tool_button.set_pressed_no_signal(false)
+	var marker_tool_button: CheckButton = get_node_or_null(MARKER_TOOL_BUTTON_PATH)
+	if marker_tool_button != null:
+		marker_tool_button.set_pressed_no_signal(false)
+	_update_tool_button_states()
+
+
+## Toggle the Marker tool button on and off.
+##
+## Connected to `marker_tool_button.toggled` in the scene. When the user
+## toggles the button, the corresponding tool is activated and the sibling
+## select and brush buttons are de-selected so the three remain mutually exclusive.
+func _on_marker_tool_button_toggled(pressed: bool) -> void:
+	if pressed:
+		_on_marker_tool_button_pressed()
+	var select_tool_button: CheckButton = get_node_or_null(SELECT_TOOL_BUTTON_PATH)
+	if select_tool_button != null:
+		select_tool_button.set_pressed_no_signal(false)
 	var brush_tool_button: CheckButton = get_node_or_null(BRUSH_TOOL_BUTTON_PATH)
 	if brush_tool_button != null:
 		brush_tool_button.set_pressed_no_signal(false)
@@ -189,13 +359,17 @@ func _on_select_tool_button_toggled(pressed: bool) -> void:
 ##
 ## Connected to `brush_tool_button.toggled` in the scene. When the user
 ## toggles the button, the corresponding tool is activated and the sibling
-## select button is de-selected so the two remain mutually exclusive.
+## select and marker buttons are de-selected so the three remain mutually
+## exclusive.
 func _on_brush_tool_button_toggled(pressed: bool) -> void:
 	if pressed:
 		_on_brush_tool_button_pressed()
 	var select_tool_button: CheckButton = get_node_or_null(SELECT_TOOL_BUTTON_PATH)
 	if select_tool_button != null:
 		select_tool_button.set_pressed_no_signal(false)
+	var marker_tool_button: CheckButton = get_node_or_null(MARKER_TOOL_BUTTON_PATH)
+	if marker_tool_button != null:
+		marker_tool_button.set_pressed_no_signal(false)
 	_update_tool_button_states()
 
 
@@ -236,6 +410,13 @@ func _is_brush_tool_active() -> bool:
 	return tool_controller.get_active_tool_id() == "brush_tool"
 
 
+## Return `true` if the Marker tool is currently the active tool.
+func _is_marker_tool_active() -> bool:
+	if tool_controller == null:
+		return false
+	return tool_controller.get_active_tool_id() == "marker_tool"
+
+
 ## Populate the brush type OptionButton with registered descriptors.
 ##
 ## Item ids are brush types through `BrushTypeOptions`, so the selection handler
@@ -247,15 +428,73 @@ func _populate_brush_type_options() -> void:
 	BrushTypeOptions.populate(option_button)
 
 
+## Populate the marker type OptionButton with registered marker types.
+##
+## Item ids are marker types through `MarkerTypeOptions`, so the selection
+## handler can map an index back to a type without relying on item order.
+func _populate_marker_type_options() -> void:
+	var option_button: OptionButton = get_node_or_null(MARKER_TYPE_OPTION_BUTTON_PATH)
+	if option_button == null:
+		return
+	MarkerTypeOptions.populate(option_button)
+
+
+## Populate the marker type OptionButton from the Marker tool's current type.
+func _populate_marker_type_for_tool() -> void:
+	if tool_controller == null:
+		return
+	var option_button: OptionButton = get_node_or_null(MARKER_TYPE_OPTION_BUTTON_PATH)
+	if option_button == null:
+		return
+	_populate_marker_type_options()
+	var marker_tool: MarkerTool = tool_controller.get_tool("marker_tool") as MarkerTool
+	if marker_tool != null:
+		var item_index: int = MarkerTypeOptions.index_of(
+			option_button, marker_tool.current_marker_type
+		)
+		if item_index >= 0:
+			option_button.select(item_index)
+
+
+## Show or hide the two marker sections and sync them with the current state.
+##
+## The marker type picker belongs to placement and is shown only while the
+## Marker tool is active. The property editor belongs to the selected marker
+## and is shown only while a marker is selected, whichever tool selected it.
+func _update_marker_sections(is_authoring: bool, active_id: String) -> void:
+	# Undo/redo can remove a marker without a tool edit, so drop a reference
+	# that no longer points at a live node instead of showing stale fields.
+	if _selected_marker != null and not is_instance_valid(_selected_marker):
+		_selected_marker = null
+
+	var placement: Control = get_node_or_null(MARKER_PLACEMENT_SECTION_PATH)
+	if placement != null:
+		if is_authoring and active_id == "marker_tool":
+			_populate_marker_type_for_tool()
+			placement.show()
+		else:
+			placement.hide()
+
+	var properties: Control = get_node_or_null(MARKER_PROPS_SECTION_PATH)
+	if properties != null:
+		if is_authoring and _selected_marker != null:
+			_populate_marker_fields()
+			properties.show()
+		else:
+			properties.hide()
+
+
 ## Sync tool button states with the active tool and the current editor context.
 ##
 ## Tool buttons are disabled when the edited scene is not an authoring room
 ## (`is_authoring == false`) and mirror the controller's active tool. The brush
 ## type OptionButton is shown only when the Brush tool is active and selects the
-## tool's current brush type.
+## tool's current brush type. The marker sections follow the Marker tool and the
+## selected marker.
 func _update_tool_button_states() -> void:
 	var select_tool_button: CheckButton = get_node_or_null(SELECT_TOOL_BUTTON_PATH)
 	var brush_tool_button: CheckButton = get_node_or_null(BRUSH_TOOL_BUTTON_PATH)
+	var marker_tool_button: CheckButton = get_node_or_null(MARKER_TOOL_BUTTON_PATH)
 	var option_button: OptionButton = get_node_or_null(BRUSH_TYPE_OPTION_BUTTON_PATH)
 
 	var is_authoring: bool = false
@@ -272,6 +511,9 @@ func _update_tool_button_states() -> void:
 	if brush_tool_button != null:
 		brush_tool_button.set_disabled(not is_authoring)
 		brush_tool_button.set_pressed_no_signal(active_id == "brush_tool")
+	if marker_tool_button != null:
+		marker_tool_button.set_disabled(not is_authoring)
+		marker_tool_button.set_pressed_no_signal(active_id == "marker_tool")
 
 	if option_button != null:
 		if is_authoring and active_id == "brush_tool":
@@ -286,6 +528,8 @@ func _update_tool_button_states() -> void:
 			option_button.show()
 		else:
 			option_button.hide()
+
+	_update_marker_sections(is_authoring, active_id)
 
 	# Clear the validation display when not in authoring mode.
 	if not is_authoring:

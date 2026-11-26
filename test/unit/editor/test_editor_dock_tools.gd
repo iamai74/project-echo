@@ -87,3 +87,4 @@ func test_index_of_unlisted_type_is_minus_one() -> void:
 func test_dock_tool_ids_match_tool_implementations() -> void:
 	assert_str(SelectTool.new().get_id()).is_equal("select_tool")
 	assert_str(BrushTool.new().get_id()).is_equal("brush_tool")
+	assert_str(MarkerTool.new().get_id()).is_equal("marker_tool")

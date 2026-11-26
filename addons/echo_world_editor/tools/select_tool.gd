@@ -42,25 +42,27 @@ func get_name() -> String:
 
 
 ## Select the given brush, clearing any previous selection.
+##
+## Emits `selection_changed` once with the marker when a `MarkerBrush` was
+## selected, or with `null` for any other brush type.
 func select_brush(brush: SemanticBrush) -> void:
-	clear_selection()
+	_reset_selection()
 	if not is_instance_valid(brush):
+		selection_changed.emit(null)
 		return
 	brush.selected = true
 	_selected_brushes.append(brush)
+	if brush is MarkerBrush:
+		selection_changed.emit(brush as MarkerBrush)
+	else:
+		selection_changed.emit(null)
 
 
 ## Clear the current selection, resetting `selected` on all tracked brushes.
 ## Also cancels an in-progress drag.
-##
-## Brushes are validated because a scene can close, or the user can delete a
-## brush through Godot's own UI, while this tool still tracks it.
 func clear_selection() -> void:
-	_cancel_drag()
-	for brush in _selected_brushes:
-		if is_instance_valid(brush):
-			brush.selected = false
-	_selected_brushes.clear()
+	_reset_selection()
+	selection_changed.emit(null)
 
 
 ## Return a copy of the current selection array.
@@ -120,6 +122,18 @@ func scene_changed() -> void:
 
 
 # --- Private helpers -----------------------------------------------------------
+
+## Reset selection state without emitting `selection_changed`.
+##
+## Brushes are validated because a scene can close, or the user can delete a
+## brush through Godot's own UI, while this tool still tracks it.
+func _reset_selection() -> void:
+	_cancel_drag()
+	for brush in _selected_brushes:
+		if is_instance_valid(brush):
+			brush.selected = false
+	_selected_brushes.clear()
+
 
 ## Handle left mouse button press: start a drag on the selected brush, or select.
 func _handle_mouse_press(mouse_event: InputEventMouseButton) -> bool:
