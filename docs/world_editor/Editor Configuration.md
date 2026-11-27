@@ -23,9 +23,8 @@ There is no second source of truth for cell size. The addon reads `World.setting
 | Setting | Owner | Storage | Default | Status |
 |---|---|---|---:|---|
 | Show grid | Editor preference | `EditorSettings` (`echo_world_editor/preferences/show_grid`) | `true` | Stored in the dock; rendering deferred |
-| Snap to grid | Editor preference | `EditorSettings` (`echo_world_editor/preferences/snap_enabled`) | `true` | Stored in the dock; snapping deferred |
-| Brush preview visible | Editor preference | `EditorSettings` (`echo_world_editor/preferences/show_preview`) | `true` | Stored in the dock; preview deferred |
-| Marker preview visible | Editor preference | — | — | Planned |
+| Snap to grid | Editor preference | `EditorSettings` (`echo_world_editor/preferences/snap_enabled`) | `true` | Stored in the dock; consumed by the editing tools |
+| Brush preview visible | Editor preference | `EditorSettings` (`echo_world_editor/preferences/show_preview`) | `true` | Stored in the dock; consumed by the brush, marker and connection placement previews |
 | Grid appearance | Editor preference | — | — | Planned |
 | Grid cell size | `WorldSettings` | `res://resources/world/world_settings.tres` | `32` | Read-only domain configuration |
 

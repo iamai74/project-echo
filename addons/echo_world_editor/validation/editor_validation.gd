@@ -1,11 +1,12 @@
 ## Lightweight validation wrapper for the authoring editor.
 ##
-## Runs the Core `AuthoringBrushValidator` and `MarkerPlacementValidator` on the
-## current scene and reports the issues, so the dock can show them while the
-## author designs a room. Full bake validation stays in the bake pipeline.
+## Runs the Core `AuthoringBrushValidator`, `MarkerPlacementValidator` and
+## `ConnectionPointValidator` on the current scene and reports the issues, so
+## the dock can show them while the author designs a room. Full bake
+## validation stays in the bake pipeline.
 ##
 ## The semantic data the validators read is produced by the Core bake steps
-## themselves (`BakeMarkersStep`, `WallBakeProcessor`) on a throwaway context,
+## themselves (`BakeMarkersStep`, `WallBakeProcessor`, `BakeConnectionsStep`) on a throwaway context,
 ## so the editor never re-implements bake logic and sees the same data the
 ## pipeline would.
 ##
@@ -40,9 +41,11 @@ func validate_scene(root: Node) -> Array[BakeIssue]:
 	WallBakeProcessor.new().execute(
 		collection.get_brushes(SemanticBrush.BrushType.WALL), context.semantic_data
 	)
+	BakeConnectionsStep.new().run(context)
 
 	AuthoringBrushValidator.new().validate(context)
 	MarkerPlacementValidator.new().validate(context)
+	ConnectionPointValidator.new().validate(context)
 	_report_invalid_brushes(all_brushes, context)
 
 	return _flatten_issues(context.report)
@@ -50,11 +53,12 @@ func validate_scene(root: Node) -> Array[BakeIssue]:
 
 ## Report brushes whose Core `is_valid_brush()` check fails.
 ##
-## `AuthoringBrushValidator` already reports grid misalignment and
-## `MarkerPlacementValidator` already reports a marker that is not 1x1. This pass
-## adds the remaining brush-specific failures that Core exposes through
-## `is_valid_brush()` but does not report on its own (connection point
-## orientation), without double-reporting the covered rules.
+## `AuthoringBrushValidator` already reports grid misalignment,
+## `MarkerPlacementValidator` already reports a marker that is not 1x1 and
+## `ConnectionPointValidator` already reports connection point orientation.
+## This pass reports the remaining brush-specific failures that Core exposes
+## through `is_valid_brush()` but does not report on its own, without
+## double-reporting the covered rules.
 func _report_invalid_brushes(
 	brushes: Array[SemanticBrush], context: RoomBakeContext
 ) -> void:
@@ -68,6 +72,9 @@ func _report_invalid_brushes(
 			continue
 		if brush.get_brush_type() == SemanticBrush.BrushType.MARKER:
 			# Marker size is already reported by MarkerPlacementValidator.
+			continue
+		if brush.get_brush_type() == SemanticBrush.BrushType.CONNECTION_POINT:
+			# Orientation is already reported by ConnectionPointValidator.
 			continue
 
 		var type_name: String = SemanticBrush.BrushType.keys()[brush.get_brush_type()]

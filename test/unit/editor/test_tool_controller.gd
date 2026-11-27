@@ -42,6 +42,9 @@ class _ToolA extends Tool:
 	func select_marker(marker: MarkerBrush) -> void:
 		selection_changed.emit(marker)
 
+	func emit_selection(brush: SemanticBrush) -> void:
+		selection_changed.emit(brush)
+
 
 class _ToolB extends Tool:
 	var _enter_called: bool = false
@@ -372,6 +375,78 @@ func test_leaving_authoring_scene_emits_empty_selection() -> void:
 	var received: Array = []
 	_controller.selection_changed.connect(
 		func(marker: MarkerBrush) -> void: received.append(marker)
+	)
+
+	var editor_context: EditorContext = _controller.get_context().editor_context
+	editor_context.is_authoring = false
+	_controller.notify_scene_changed()
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_null()
+
+
+# --- Stage 7 regression: generalized selection forwarding ---
+
+## Stage 7 generalized `selection_changed` to `SemanticBrush`. A
+## ConnectionPointBrush selection must be forwarded like any other brush.
+func test_selection_changed_forwards_connection_point_brush() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var received: Array = []
+	_controller.selection_changed.connect(
+		func(brush: SemanticBrush) -> void: received.append(brush)
+	)
+	var connection: ConnectionPointBrush = auto_free(ConnectionPointBrush.new())
+
+	_tool_a.emit_selection(connection)
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_equal(connection)
+	assert_bool(received[0] is ConnectionPointBrush).is_true()
+
+
+## After switching away, the previous tool's selection changes are ignored.
+func test_selection_changed_disconnects_previous_tool_on_switch() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var received: Array = []
+	_controller.selection_changed.connect(
+		func(brush: SemanticBrush) -> void: received.append(brush)
+	)
+	_controller.set_active_tool("test_tool_b")
+	var connection: ConnectionPointBrush = auto_free(ConnectionPointBrush.new())
+
+	_tool_a.emit_selection(connection)
+
+	# Only the empty selection from the switch itself was forwarded.
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_null()
+
+
+## Switching away from a tool with a connection selected announces an empty
+## selection exactly once.
+func test_switching_tools_clears_connection_selection() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var connection: ConnectionPointBrush = auto_free(ConnectionPointBrush.new())
+	_tool_a.emit_selection(connection)
+	var received: Array = []
+	_controller.selection_changed.connect(
+		func(brush: SemanticBrush) -> void: received.append(brush)
+	)
+
+	_controller.set_active_tool("test_tool_b")
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_null()
+
+
+## Leaving authoring mode with a connection selected announces an empty
+## selection exactly once.
+func test_leaving_authoring_scene_clears_connection_selection() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var connection: ConnectionPointBrush = auto_free(ConnectionPointBrush.new())
+	_tool_a.emit_selection(connection)
+	var received: Array = []
+	_controller.selection_changed.connect(
+		func(brush: SemanticBrush) -> void: received.append(brush)
 	)
 
 	var editor_context: EditorContext = _controller.get_context().editor_context

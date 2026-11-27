@@ -1,3 +1,4 @@
+# gdlint:ignore=max-public-methods
 ## EditorValidation unit tests.
 ##
 ## Verifies that the validation wrapper correctly invokes the Core
@@ -183,8 +184,8 @@ func test_duplicate_marker_type_and_position_reports_error() -> void:
 	assert_bool(issues[0].message.find("duplicate type and position") >= 0).is_true()
 
 
-## A ConnectionPointBrush whose size contradicts its side is reported through
-## the Core `is_valid_brush()` check instead of a duplicated editor rule.
+## A ConnectionPointBrush whose size contradicts its side is reported by the
+## Core `ConnectionPointValidator`, not by a duplicated editor rule.
 func test_connection_point_wrong_orientation_reports_error() -> void:
 	var root = auto_free(Node2D.new())
 	var brush: ConnectionPointBrush = auto_free(_create_connection_point_brush())
@@ -196,26 +197,137 @@ func test_connection_point_wrong_orientation_reports_error() -> void:
 	var issues: Array[BakeIssue] = _validation.validate_scene(root)
 
 	assert_int(issues.size()).is_greater_equal(1)
-	var has_invalid_brush_error: bool = false
+	var has_orientation_error: bool = false
+	var has_generic_brush_error: bool = false
 	for issue in issues:
+		if issue.severity == BakeIssue.Severity.ERROR and "invalid orientation" in issue.message:
+			has_orientation_error = true
 		if issue.severity == BakeIssue.Severity.ERROR and "not a valid brush" in issue.message:
-			has_invalid_brush_error = true
-			break
-	assert_bool(has_invalid_brush_error).is_true()
+			has_generic_brush_error = true
+	assert_bool(has_orientation_error).is_true()
+	assert_bool(has_generic_brush_error).is_false()
 
 
 ## A correctly oriented ConnectionPointBrush passes validation.
 func test_connection_point_valid_orientation_has_no_issues() -> void:
-	var root = auto_free(Node2D.new())
+	var root = auto_free(_create_room())
 	var brush: ConnectionPointBrush = auto_free(_create_connection_point_brush())
-	brush.position = Vector2(32.0, 32.0)
+	brush.position = Vector2(0.0, 0.0)
 	brush.side = ConnectionSide.Value.TOP
 	brush.size = Vector2i(2, 1)
+	brush.connection_id = &"exit"
 	root.add_child(brush)
 
 	var issues: Array[BakeIssue] = _validation.validate_scene(root)
 
 	assert_int(issues.size()).is_equal(0)
+
+
+# --- Connection point validation (Stage 7 regression) ---
+
+## Stage 7 wires `ConnectionPointValidator` into `EditorValidation`. These
+## cases confirm the Core connection rules surface through the editor wrapper.
+
+## A ConnectionPointBrush past the room edge is reported as outside bounds.
+func test_connection_point_outside_bounds_reports_error() -> void:
+	var root = auto_free(_create_room())
+	var brush: ConnectionPointBrush = auto_free(_create_connection_point_brush())
+	# Grid (0, 8) is one row past the 8x8 room bounds.
+	brush.position = Vector2(0.0, 256.0)
+	brush.side = ConnectionSide.Value.BOTTOM
+	brush.size = Vector2i(2, 1)
+	brush.connection_id = &"escape"
+	root.add_child(brush)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.ERROR)
+	assert_bool(issues[0].message.find("outside logical room bounds") >= 0).is_true()
+
+
+## Two connection points sharing an id are reported as a duplicate id.
+func test_connection_point_duplicate_id_reports_error() -> void:
+	var root = auto_free(_create_room())
+	var first: ConnectionPointBrush = auto_free(_create_connection_point_brush())
+	first.position = Vector2(0.0, 0.0)
+	first.side = ConnectionSide.Value.TOP
+	first.size = Vector2i(2, 1)
+	first.connection_id = &"shared"
+	root.add_child(first)
+	var second: ConnectionPointBrush = auto_free(_create_connection_point_brush())
+	second.position = Vector2(64.0, 0.0)
+	second.side = ConnectionSide.Value.TOP
+	second.size = Vector2i(2, 1)
+	second.connection_id = &"shared"
+	root.add_child(second)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.ERROR)
+	assert_bool(issues[0].message.find("duplicate id") >= 0).is_true()
+
+
+## A connection point whose size contradicts its side reports exactly the
+## orientation error, without the generic brush or bounds noise.
+func test_connection_point_wrong_orientation_reports_single_error() -> void:
+	var root = auto_free(_create_room())
+	var brush: ConnectionPointBrush = auto_free(_create_connection_point_brush())
+	brush.position = Vector2(0.0, 0.0)
+	brush.side = ConnectionSide.Value.TOP
+	brush.size = Vector2i(2, 2)
+	brush.connection_id = &"exit"
+	root.add_child(brush)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.ERROR)
+	assert_bool(issues[0].message.find("invalid orientation") >= 0).is_true()
+	assert_bool(issues[0].message.find("not a valid brush") >= 0).is_false()
+
+
+## Two overlapping connection points are reported as a pairwise overlap.
+func test_connection_point_overlap_reports_error() -> void:
+	var root = auto_free(_create_room())
+	var first: ConnectionPointBrush = auto_free(_create_connection_point_brush())
+	first.position = Vector2(0.0, 0.0)
+	first.side = ConnectionSide.Value.TOP
+	first.size = Vector2i(3, 1)
+	first.connection_id = &"top_a"
+	root.add_child(first)
+	var second: ConnectionPointBrush = auto_free(_create_connection_point_brush())
+	second.position = Vector2(32.0, 0.0)
+	second.side = ConnectionSide.Value.TOP
+	second.size = Vector2i(2, 1)
+	second.connection_id = &"top_b"
+	root.add_child(second)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.ERROR)
+	assert_bool(issues[0].message.find("overlaps connection") >= 0).is_true()
+
+
+## A grid-misaligned connection point is reported exactly once, by
+## `AuthoringBrushValidator`; `EditorValidation` must not add a second
+## grid-alignment report for the same brush.
+func test_unaligned_connection_point_reports_single_grid_error() -> void:
+	var root = auto_free(_create_room())
+	var brush: ConnectionPointBrush = auto_free(_create_connection_point_brush())
+	brush.position = Vector2(10.0, 10.0)
+	brush.side = ConnectionSide.Value.TOP
+	brush.size = Vector2i(1, 1)
+	brush.connection_id = &"off_grid"
+	root.add_child(brush)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.ERROR)
+	assert_bool(issues[0].message.find("grid") >= 0).is_true()
 
 
 # --- UNKNOWN brush type warnings ---

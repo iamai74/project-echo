@@ -7,8 +7,8 @@
 ## The dock also shows the authoritative cell size and reads and writes three
 ## editor preferences (show grid, snap to grid, show preview) through the shared
 ## EditorConfig: the check buttons store the values in EditorSettings and are
-## synced from it on set_config(). Grid rendering, snapping, and preview are
-## later milestones; the buttons hold the preferences only.
+## synced from it on set_config(). Grid rendering is a later milestone; the snap
+## and preview preferences are consumed by the editing tools.
 ##
 ## Marked `@tool` so the script runs in the editor: the plugin instantiates this
 ## dock and calls its methods from a tool context, which requires a tool script
@@ -16,6 +16,16 @@
 @tool
 class_name EchoWorldEditorDock
 extends EditorDock
+
+## Emitted after the dock changed an authoring node.
+##
+## Placement and selection changes reach the plugin through the tool signals.
+## A property edit happens in the dock with no tool involved, so this signal
+## tells the plugin to re-run validation and refresh the issue list.
+signal marker_edited
+
+## Emitted after the dock changed a connection point property.
+signal connection_edited
 
 const TITLE: String = "Echo World Editor"
 
@@ -30,6 +40,7 @@ const CELL_SIZE_LABEL_PATH: String = "VBoxContainer/cell_size_label"
 const SELECT_TOOL_BUTTON_PATH: String = "VBoxContainer/select_tool_button"
 const BRUSH_TOOL_BUTTON_PATH: String = "VBoxContainer/brush_tool_button"
 const MARKER_TOOL_BUTTON_PATH: String = "VBoxContainer/marker_tool_button"
+const CONNECTION_TOOL_BUTTON_PATH: String = "VBoxContainer/connection_tool_button"
 const BRUSH_TYPE_OPTION_BUTTON_PATH: String = "VBoxContainer/brush_type_option_button"
 const MARKER_PLACEMENT_SECTION_PATH: String = "VBoxContainer/MarkerPlacement"
 const MARKER_TYPE_OPTION_BUTTON_PATH: String = "VBoxContainer/MarkerPlacement/marker_type_option_button"
@@ -39,6 +50,14 @@ const MARKER_PROPERTY_TYPE_OPTION_BUTTON_PATH: String = (
 )
 const CONTENT_ID_LINE_EDIT_PATH: String = "VBoxContainer/MarkerProperties/content_id_line_edit"
 const MARKER_ID_LINE_EDIT_PATH: String = "VBoxContainer/MarkerProperties/marker_id_line_edit"
+
+const CONNECTION_PLACEMENT_SECTION_PATH: String = "VBoxContainer/ConnectionPlacement"
+const CONNECTION_PLACEMENT_SIDE_PATH: String = "VBoxContainer/ConnectionPlacement/connection_side_option_button"
+const CONNECTION_PROPS_SECTION_PATH: String = "VBoxContainer/ConnectionProperties"
+const CONNECTION_PROPS_SIDE_PATH: String = "VBoxContainer/ConnectionProperties/connection_side_option_button"
+const CONNECTION_ID_LINE_EDIT_PATH: String = "VBoxContainer/ConnectionProperties/connection_id_line_edit"
+const CONNECTION_SIZE_X_PATH: String = "VBoxContainer/ConnectionProperties/connection_size_x"
+const CONNECTION_SIZE_Y_PATH: String = "VBoxContainer/ConnectionProperties/connection_size_y"
 
 const VALIDATION_STATUS_LABEL_PATH: String = "VBoxContainer/validation_status_label"
 
@@ -55,18 +74,17 @@ var tool_controller: ToolController = null
 ## Cached editor context for button enable/disable state.
 var _editor_context: EditorContext = null
 
-## Emitted after the dock changed an authoring node.
-##
-## Placement and selection changes reach the plugin through the tool signals.
-## A property edit happens in the dock with no tool involved, so this signal
-## tells the plugin to re-run validation and refresh the issue list.
-signal marker_edited
-
 ## Tracks the currently selected MarkerBrush for property editing.
 var _selected_marker: MarkerBrush = null
 
+## Tracks the currently selected ConnectionPointBrush for property editing.
+var _selected_connection: ConnectionPointBrush = null
+
 ## Guard against feedback loops while populating fields from a selected marker.
 var _populating_fields: bool = false
+
+## Guard against feedback loops while populating connection fields.
+var _populating_connection_fields: bool = false
 
 
 ## Sets the title and status labels from the given context.
@@ -134,6 +152,18 @@ func clear_selected_marker() -> void:
 	_update_tool_button_states()
 
 
+## Store the selected ConnectionPointBrush and refresh the dock.
+func set_selected_connection(connection: ConnectionPointBrush) -> void:
+	_selected_connection = connection
+	_update_tool_button_states()
+
+
+## Clear the selected ConnectionPointBrush and refresh the dock.
+func clear_selected_connection() -> void:
+	_selected_connection = null
+	_update_tool_button_states()
+
+
 ## Populate the Marker Properties fields from the currently selected marker.
 ## Uses `_populating_fields` guard to prevent feedback loops with signal handlers.
 func _populate_marker_fields() -> void:
@@ -156,6 +186,33 @@ func _populate_marker_fields() -> void:
 	if marker_id_edit != null:
 		marker_id_edit.set_text(String(_selected_marker.marker_id))
 	_populating_fields = false
+
+
+## Populate the Connection Properties fields from the currently selected connection.
+## Uses `_populating_connection_fields` guard to prevent feedback loops.
+func _populate_connection_fields() -> void:
+	if _selected_connection == null or not is_instance_valid(_selected_connection):
+		return
+	_populating_connection_fields = true
+	var side_option: OptionButton = get_node_or_null(CONNECTION_PROPS_SIDE_PATH)
+	if side_option != null:
+		if side_option.item_count == 0:
+			ConnectionSideOptions.populate(side_option)
+		var item_index: int = ConnectionSideOptions.index_of(
+			side_option, _selected_connection.side
+		)
+		if item_index >= 0:
+			side_option.select(item_index)
+	var id_edit: LineEdit = get_node_or_null(CONNECTION_ID_LINE_EDIT_PATH)
+	if id_edit != null:
+		id_edit.set_text(String(_selected_connection.connection_id))
+	var size_x_spin: SpinBox = get_node_or_null(CONNECTION_SIZE_X_PATH)
+	if size_x_spin != null:
+		size_x_spin.value = float(_selected_connection.size.x)
+	var size_y_spin: SpinBox = get_node_or_null(CONNECTION_SIZE_Y_PATH)
+	if size_y_spin != null:
+		size_y_spin.value = float(_selected_connection.size.y)
+	_populating_connection_fields = false
 
 
 ## Return the editor undo/redo manager, or `null` in headless contexts.
@@ -188,6 +245,27 @@ func _apply_marker_property(property: String, value: Variant) -> void:
 	undo_redo.add_undo_property(_selected_marker, property, old_value)
 	undo_redo.commit_action()
 	marker_edited.emit()
+
+
+## Apply a property change to the selected connection through undo/redo.
+##
+## Consecutive edits of the same property are merged into one undo step. Falls
+## back to direct assignment when the undo/redo manager is unavailable.
+func _apply_connection_property(property: String, value: Variant) -> void:
+	if _selected_connection == null or not is_instance_valid(_selected_connection):
+		return
+	var old_value: Variant = _selected_connection.get(property)
+	if old_value == value:
+		return
+	var undo_redo: Variant = _get_editor_undo_redo()
+	if undo_redo == null:
+		_selected_connection.set(property, value)
+		return
+	undo_redo.create_action("Change " + property, UndoRedo.MERGE_ENDS)
+	undo_redo.add_do_property(_selected_connection, property, value)
+	undo_redo.add_undo_property(_selected_connection, property, old_value)
+	undo_redo.commit_action()
+	connection_edited.emit()
 
 
 ## Display validation issue counts and status in the dock.
@@ -248,6 +326,13 @@ func _on_marker_tool_button_pressed() -> void:
 	if tool_controller == null:
 		return
 	tool_controller.set_active_tool("marker_tool")
+
+
+## Switch to the Connection tool when the user clicks the Connection button.
+func _on_connection_tool_button_pressed() -> void:
+	if tool_controller == null:
+		return
+	tool_controller.set_active_tool("connection_tool")
 
 
 ## Handle brush type selection from the OptionButton.
@@ -324,8 +409,8 @@ func _on_marker_id_changed(text: String) -> void:
 ##
 ## Connected to `select_tool_button.toggled` in the scene. When the user
 ## toggles the button, the corresponding tool is activated and the sibling
-## brush and marker buttons are de-selected so the three remain mutually
-## exclusive.
+## brush, marker and connection buttons are de-selected so all four remain
+## mutually exclusive.
 func _on_select_tool_button_toggled(pressed: bool) -> void:
 	if pressed:
 		_on_select_tool_button_pressed()
@@ -335,6 +420,9 @@ func _on_select_tool_button_toggled(pressed: bool) -> void:
 	var marker_tool_button: CheckButton = get_node_or_null(MARKER_TOOL_BUTTON_PATH)
 	if marker_tool_button != null:
 		marker_tool_button.set_pressed_no_signal(false)
+	var connection_tool_button: CheckButton = get_node_or_null(CONNECTION_TOOL_BUTTON_PATH)
+	if connection_tool_button != null:
+		connection_tool_button.set_pressed_no_signal(false)
 	_update_tool_button_states()
 
 
@@ -342,7 +430,8 @@ func _on_select_tool_button_toggled(pressed: bool) -> void:
 ##
 ## Connected to `marker_tool_button.toggled` in the scene. When the user
 ## toggles the button, the corresponding tool is activated and the sibling
-## select and brush buttons are de-selected so the three remain mutually exclusive.
+## select, brush and connection buttons are de-selected so all four remain
+## mutually exclusive.
 func _on_marker_tool_button_toggled(pressed: bool) -> void:
 	if pressed:
 		_on_marker_tool_button_pressed()
@@ -352,6 +441,9 @@ func _on_marker_tool_button_toggled(pressed: bool) -> void:
 	var brush_tool_button: CheckButton = get_node_or_null(BRUSH_TOOL_BUTTON_PATH)
 	if brush_tool_button != null:
 		brush_tool_button.set_pressed_no_signal(false)
+	var connection_tool_button: CheckButton = get_node_or_null(CONNECTION_TOOL_BUTTON_PATH)
+	if connection_tool_button != null:
+		connection_tool_button.set_pressed_no_signal(false)
 	_update_tool_button_states()
 
 
@@ -359,14 +451,38 @@ func _on_marker_tool_button_toggled(pressed: bool) -> void:
 ##
 ## Connected to `brush_tool_button.toggled` in the scene. When the user
 ## toggles the button, the corresponding tool is activated and the sibling
-## select and marker buttons are de-selected so the three remain mutually
-## exclusive.
+## select, marker and connection buttons are de-selected so all four remain
+## mutually exclusive.
 func _on_brush_tool_button_toggled(pressed: bool) -> void:
 	if pressed:
 		_on_brush_tool_button_pressed()
 	var select_tool_button: CheckButton = get_node_or_null(SELECT_TOOL_BUTTON_PATH)
 	if select_tool_button != null:
 		select_tool_button.set_pressed_no_signal(false)
+	var marker_tool_button: CheckButton = get_node_or_null(MARKER_TOOL_BUTTON_PATH)
+	if marker_tool_button != null:
+		marker_tool_button.set_pressed_no_signal(false)
+	var connection_tool_button: CheckButton = get_node_or_null(CONNECTION_TOOL_BUTTON_PATH)
+	if connection_tool_button != null:
+		connection_tool_button.set_pressed_no_signal(false)
+	_update_tool_button_states()
+
+
+## Toggle the Connection tool button on and off.
+##
+## Connected to `connection_tool_button.toggled` in the scene. When the user
+## toggles the button, the corresponding tool is activated and the sibling
+## select, brush and marker buttons are de-selected so all four remain
+## mutually exclusive.
+func _on_connection_tool_button_toggled(pressed: bool) -> void:
+	if pressed:
+		_on_connection_tool_button_pressed()
+	var select_tool_button: CheckButton = get_node_or_null(SELECT_TOOL_BUTTON_PATH)
+	if select_tool_button != null:
+		select_tool_button.set_pressed_no_signal(false)
+	var brush_tool_button: CheckButton = get_node_or_null(BRUSH_TOOL_BUTTON_PATH)
+	if brush_tool_button != null:
+		brush_tool_button.set_pressed_no_signal(false)
 	var marker_tool_button: CheckButton = get_node_or_null(MARKER_TOOL_BUTTON_PATH)
 	if marker_tool_button != null:
 		marker_tool_button.set_pressed_no_signal(false)
@@ -415,6 +531,86 @@ func _is_marker_tool_active() -> bool:
 	if tool_controller == null:
 		return false
 	return tool_controller.get_active_tool_id() == "marker_tool"
+
+
+## Return `true` if the Connection tool is currently the active tool.
+func _is_connection_tool_active() -> bool:
+	if tool_controller == null:
+		return false
+	return tool_controller.get_active_tool_id() == "connection_tool"
+
+
+## Handle connection side selection for the next placed connection point.
+##
+## This picker only drives placement, so it never edits an existing connection.
+## It acts while the Connection tool is active; a selection change at any other
+## time is a no-op.
+func _on_connection_placement_side_selected(index: int) -> void:
+	if tool_controller == null or not _is_connection_tool_active():
+		return
+	var option_button: OptionButton = get_node_or_null(CONNECTION_PLACEMENT_SIDE_PATH)
+	if option_button == null:
+		return
+	var connection_tool: ConnectionTool = tool_controller.get_tool("connection_tool") as ConnectionTool
+	if connection_tool != null:
+		connection_tool.current_side = ConnectionSideOptions.side_at(option_button, index)
+
+
+## Handle connection side selection in the Connection Properties editor.
+##
+## Writes the chosen side to the selected connection via undo/redo. No-op when no
+## connection is selected or when fields are being populated programmatically.
+func _on_connection_side_selected(index: int) -> void:
+	if _populating_connection_fields or _selected_connection == null:
+		return
+	var option_button: OptionButton = get_node_or_null(CONNECTION_PROPS_SIDE_PATH)
+	if option_button == null:
+		return
+	_apply_connection_property("side", ConnectionSideOptions.side_at(option_button, index))
+
+
+## Handle connection_id text changes from the LineEdit.
+##
+## Writes the new value to the selected connection via undo/redo. No-op when no
+## connection is selected or when fields are being populated programmatically.
+func _on_connection_id_changed(text: String) -> void:
+	if _populating_connection_fields or _selected_connection == null:
+		return
+	_apply_connection_property("connection_id", StringName(text))
+
+
+## Handle size-x changes from the SpinBox.
+##
+## Writes the new x value to the selected connection's size via undo/redo.
+## No-op when no connection is selected or when fields are being populated.
+func _on_connection_size_x_changed(value: float) -> void:
+	if _populating_connection_fields or _selected_connection == null:
+		return
+	var new_size: Vector2i = _selected_connection.size
+	new_size.x = int(value)
+	_apply_connection_property("size", new_size)
+	_populating_connection_fields = true
+	var size_y_spin: SpinBox = get_node_or_null(CONNECTION_SIZE_Y_PATH)
+	if size_y_spin != null:
+		size_y_spin.value = float(_selected_connection.size.y)
+	_populating_connection_fields = false
+
+
+## Handle size-y changes from the SpinBox.
+##
+## Writes the new y value to the selected connection's size via undo/redo.
+## No-op when no connection is selected or when fields are being populated.
+func _on_connection_size_y_changed(value: float) -> void:
+	if _populating_connection_fields or _selected_connection == null:
+		return
+	var new_size: Vector2i = _selected_connection.size
+	new_size.y = int(value)
+	_apply_connection_property("size", new_size)
+	_populating_connection_fields = true
+	var size_x_spin: SpinBox = get_node_or_null(CONNECTION_SIZE_X_PATH)
+	if size_x_spin != null:
+		size_x_spin.value = float(_selected_connection.size.x)
+	_populating_connection_fields = false
 
 
 ## Populate the brush type OptionButton with registered descriptors.
@@ -484,17 +680,65 @@ func _update_marker_sections(is_authoring: bool, active_id: String) -> void:
 			properties.hide()
 
 
+## Show or hide the two connection sections and sync them with the current state.
+##
+## The connection side picker belongs to placement and is shown only while the
+## Connection tool is active. The property editor belongs to the selected
+## connection point and is shown only while a connection point is selected.
+func _update_connection_sections(is_authoring: bool, active_id: String) -> void:
+	# Undo/redo can remove a connection without a tool edit, so drop a reference
+	# that no longer points at a live node instead of showing stale fields.
+	if _selected_connection != null and not is_instance_valid(_selected_connection):
+		_selected_connection = null
+
+	var placement: Control = get_node_or_null(CONNECTION_PLACEMENT_SECTION_PATH)
+	if placement != null:
+		if is_authoring and active_id == "connection_tool":
+			_populate_connection_placement_side()
+			placement.show()
+		else:
+			placement.hide()
+
+	var properties: Control = get_node_or_null(CONNECTION_PROPS_SECTION_PATH)
+	if properties != null:
+		if is_authoring and _selected_connection != null:
+			_populate_connection_fields()
+			properties.show()
+		else:
+			properties.hide()
+
+
+## Populate the connection placement side OptionButton from the Connection tool's
+## current side.
+func _populate_connection_placement_side() -> void:
+	if tool_controller == null:
+		return
+	var option_button: OptionButton = get_node_or_null(CONNECTION_PLACEMENT_SIDE_PATH)
+	if option_button == null:
+		return
+	ConnectionSideOptions.populate(option_button)
+	var connection_tool: ConnectionTool = tool_controller.get_tool("connection_tool") as ConnectionTool
+	if connection_tool != null:
+		var item_index: int = ConnectionSideOptions.index_of(
+			option_button, connection_tool.current_side
+		)
+		if item_index >= 0:
+			option_button.select(item_index)
+
+
 ## Sync tool button states with the active tool and the current editor context.
 ##
 ## Tool buttons are disabled when the edited scene is not an authoring room
 ## (`is_authoring == false`) and mirror the controller's active tool. The brush
 ## type OptionButton is shown only when the Brush tool is active and selects the
 ## tool's current brush type. The marker sections follow the Marker tool and the
-## selected marker.
+## selected marker. The connection sections follow the Connection tool and the
+## selected connection point.
 func _update_tool_button_states() -> void:
 	var select_tool_button: CheckButton = get_node_or_null(SELECT_TOOL_BUTTON_PATH)
 	var brush_tool_button: CheckButton = get_node_or_null(BRUSH_TOOL_BUTTON_PATH)
 	var marker_tool_button: CheckButton = get_node_or_null(MARKER_TOOL_BUTTON_PATH)
+	var connection_tool_button: CheckButton = get_node_or_null(CONNECTION_TOOL_BUTTON_PATH)
 	var option_button: OptionButton = get_node_or_null(BRUSH_TYPE_OPTION_BUTTON_PATH)
 
 	var is_authoring: bool = false
@@ -514,6 +758,9 @@ func _update_tool_button_states() -> void:
 	if marker_tool_button != null:
 		marker_tool_button.set_disabled(not is_authoring)
 		marker_tool_button.set_pressed_no_signal(active_id == "marker_tool")
+	if connection_tool_button != null:
+		connection_tool_button.set_disabled(not is_authoring)
+		connection_tool_button.set_pressed_no_signal(active_id == "connection_tool")
 
 	if option_button != null:
 		if is_authoring and active_id == "brush_tool":
@@ -530,6 +777,7 @@ func _update_tool_button_states() -> void:
 			option_button.hide()
 
 	_update_marker_sections(is_authoring, active_id)
+	_update_connection_sections(is_authoring, active_id)
 
 	# Clear the validation display when not in authoring mode.
 	if not is_authoring:

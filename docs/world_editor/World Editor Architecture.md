@@ -56,9 +56,18 @@ Milestone 6, **Marker Editing**, is implemented:
 - `EditorValidation` now also runs `MarkerPlacementValidator`. The semantic data it validates is built by the Core `BakeMarkersStep` and `WallBakeProcessor`, so the plugin still does not duplicate bake logic. Marker size is reported once.
 - The tools, the dock wiring, `MarkerTypeOptions`, the selection forwarding and the validation chain have headless GdUnit4 coverage. Clicking, live undo/redo and the dock sections inside the real editor have not yet been observed by a human.
 
+Milestone 7, **Connection Editing**, is implemented:
+
+- `ConnectionTool` places `ConnectionPointBrush` nodes at a grid-snapped position with the side chosen in the dock, a side-aware placement preview (an orientation-violating size is drawn in the invalid colour) and undo/redo.
+- The dock has a `Connection` tool button, a `ConnectionPlacement` side picker and a separate Connection Properties editor for the selected connection point's `side`, `connection_id` and `size`.
+- `Tool.selection_changed` now carries the selected `SemanticBrush`, so `SelectTool` and `ConnectionTool` route both markers and connection points to the dock; switching tools or leaving an authoring scene announces an empty selection.
+- Property edits go through `EditorUndoRedoManager` with `MERGE_ENDS`, and the dock's `marker_edited` and `connection_edited` signals re-run validation.
+- `EditorValidation` now also runs `ConnectionPointValidator` on data built by `BakeConnectionsStep`; connection rules (side, size, orientation, bounds, edge contact, id and overlap) surface in the dock without duplicating Core logic.
+- The tools, `ConnectionSideOptions`, selection forwarding and the connection validation chain have headless GdUnit4 coverage. Clicking, live undo/redo and the dock sections inside the real editor have not yet been observed by a human.
+
 The dock builds on Godot's `EditorDock` class, which is marked experimental in Godot 4.7 and may change in future engine versions.
 
-See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md`, `docs/world_editor/verification/04_brush_registry_verification.md` and `docs/world_editor/verification/05_brush_editing_verification.md` for the verification records. The marker editing plan and its manual checks are in `docs/world_editor/implementation/06_marker_editing_plan.md`.
+See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md`, `docs/world_editor/verification/04_brush_registry_verification.md` and `docs/world_editor/verification/05_brush_editing_verification.md` for the verification records. The marker and connection editing plans and their manual checks are in `docs/world_editor/implementation/06_marker_editing_plan.md` and `docs/world_editor/implementation/07_connection_editing_plan.md`.
 
 ## 2. Goals
 

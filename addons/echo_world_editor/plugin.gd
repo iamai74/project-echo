@@ -18,6 +18,7 @@ const BrushRegistryScript = preload("res://addons/echo_world_editor/brush_regist
 const SelectToolScript = preload("res://addons/echo_world_editor/tools/select_tool.gd")
 const BrushToolScript = preload("res://addons/echo_world_editor/tools/brush_tool.gd")
 const MarkerToolScript = preload("res://addons/echo_world_editor/tools/marker_tool.gd")
+const ConnectionToolScript = preload("res://addons/echo_world_editor/tools/connection_tool.gd")
 const EditorValidationScript = preload("res://addons/echo_world_editor/validation/editor_validation.gd")
 
 var context: EditorContext = null
@@ -42,6 +43,7 @@ func _enter_tree() -> void:
 	tool_controller.register_tool(SelectToolScript.new())
 	tool_controller.register_tool(BrushToolScript.new())
 	tool_controller.register_tool(MarkerToolScript.new())
+	tool_controller.register_tool(ConnectionToolScript.new())
 
 	_validation = EditorValidationScript.new()
 
@@ -56,6 +58,11 @@ func _enter_tree() -> void:
 	dock.default_slot = EditorDock.DOCK_SLOT_RIGHT_UL
 
 	add_dock(dock)
+
+	# A dock property edit happens without a tool edit, so the dock reports it
+	# directly; re-run validation so the issue list reflects the new value.
+	dock.marker_edited.connect(_on_tool_edited)
+	dock.connection_edited.connect(_on_tool_edited)
 
 	# Scene changes arrive through EditorPlugin signals, not a virtual callback:
 	# `scene_changed` for the scene that just became active and `scene_closed`
@@ -88,6 +95,10 @@ func _exit_tree() -> void:
 
 	# `remove_dock()` only unregisters the dock; freeing it stays with the plugin.
 	if dock != null:
+		if dock.marker_edited.is_connected(_on_tool_edited):
+			dock.marker_edited.disconnect(_on_tool_edited)
+		if dock.connection_edited.is_connected(_on_tool_edited):
+			dock.connection_edited.disconnect(_on_tool_edited)
 		remove_dock(dock)
 		dock.queue_free()
 
@@ -162,15 +173,20 @@ func _on_tool_edited() -> void:
 
 ## Forward a selection change from the active tool to the dock.
 ##
-## A non-null marker populates the dock's Marker Properties section; a null
-## marker clears it.
-func _on_tool_selection_changed(marker: MarkerBrush) -> void:
+## A `MarkerBrush` populates the dock's Marker Properties section and a
+## `ConnectionPointBrush` populates its Connection Properties section; any
+## other brush or a null selection clears both.
+func _on_tool_selection_changed(brush: SemanticBrush) -> void:
 	if dock == null:
 		return
-	if marker == null:
-		dock.clear_selected_marker()
+	if brush is MarkerBrush:
+		dock.set_selected_marker(brush as MarkerBrush)
 	else:
-		dock.set_selected_marker(marker)
+		dock.set_selected_marker(null)
+	if brush is ConnectionPointBrush:
+		dock.set_selected_connection(brush as ConnectionPointBrush)
+	else:
+		dock.set_selected_connection(null)
 
 
 ## Called when the scene changes; runs validation on the new scene.

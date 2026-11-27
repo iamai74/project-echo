@@ -156,12 +156,12 @@ Implemented systems:
 - room bake pipeline with validation;
 - baked `RoomData` and runtime room scenes;
 - theme build and application pipeline;
-- Echo World Editor plugin foundation, editor configuration (user-local preferences and cell-size display) and brush metadata registry;
+- Echo World Editor plugin foundation, editor configuration (user-local preferences and cell-size display), brush metadata registry, brush editing, marker editing and connection editing;
 - GdUnit4 unit and integration test suites.
 
 In progress or partially implemented:
 
-- Echo World Editor: plugin foundation, editor configuration, tool system and brush registry implemented; bake UI planned;
+- Echo World Editor: bake UI planned;
 - marker authoring and baking (implemented); volume authoring (planned);
 - enemy detection-to-behaviour wiring for the base `Enemy`;
 - player dash and jump-attack states;

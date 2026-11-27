@@ -395,6 +395,56 @@ func test_marker_brush_fill_alpha_is_constant() -> void:
 		brush.free()
 
 
+# --- Regression: ConnectionPointBrush placement ---
+
+## Stage 7 adds connection-point editing. These tests confirm BrushTool
+## still resolves and handles ConnectionPointBrush via BRUSH_TYPE_MAP.
+
+func test_brush_type_map_connection_point_resolves_to_connection_point_brush_script() -> void:
+	var script: Script = _brush_tool.get_brush_script(SemanticBrush.BrushType.CONNECTION_POINT)
+
+	assert_object(script).is_not_null()
+	# Instantiate to confirm it is a ConnectionPointBrush.
+	var instance: ConnectionPointBrush = script.new() as ConnectionPointBrush
+	assert_object(instance).is_not_null()
+	assert_bool(instance is ConnectionPointBrush).is_true()
+	assert_int(instance.get_brush_type()).is_equal(SemanticBrush.BrushType.CONNECTION_POINT)
+	instance.free()
+
+
+func test_set_brush_type_connection_point_updates_current_type() -> void:
+	_brush_tool.set_brush_type(SemanticBrush.BrushType.CONNECTION_POINT)
+
+	assert_int(_brush_tool.get_brush_type()).is_equal(SemanticBrush.BrushType.CONNECTION_POINT)
+	assert_bool(_brush_tool.can_create(SemanticBrush.BrushType.CONNECTION_POINT)).is_true()
+
+
+func test_connection_point_preview_fill_color_is_semi_transparent_cyan() -> void:
+	_brush_tool.set_brush_type(SemanticBrush.BrushType.CONNECTION_POINT)
+	var color: Color = _brush_tool.get_preview_fill_color()
+
+	# ConnectionPointBrush uses Color.CYAN with a 0.3 fill alpha.
+	assert_float(color.r).is_equal(0.0)
+	assert_float(color.g).is_equal(1.0)
+	assert_float(color.b).is_equal(1.0)
+	assert_float(color.a).is_less(0.5)
+	assert_float(color.a).is_greater(0.0)
+
+
+func test_connection_point_preview_brush_size_is_default() -> void:
+	_brush_tool.set_brush_type(SemanticBrush.BrushType.CONNECTION_POINT)
+	var size: Vector2i = _brush_tool.get_preview_brush_size()
+
+	assert_int(size.x).is_equal(1)
+	assert_int(size.y).is_equal(1)
+
+
+func test_connection_point_constraint_not_violated_at_default_size() -> void:
+	_brush_tool.set_brush_type(SemanticBrush.BrushType.CONNECTION_POINT)
+
+	assert_bool(_brush_tool._is_constraint_violated()).is_false()
+
+
 # --- Helpers ---
 
 ## Build a ToolContext suitable for headless tests: real EditorContext and

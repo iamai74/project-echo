@@ -1,3 +1,14 @@
+## 2026-11-27
+
+- Implemented the Echo World Editor Connection Editing milestone:
+  - `ConnectionTool` places `ConnectionPointBrush` nodes at a grid-snapped position with the side chosen in the dock, a side-aware preview (an orientation-violating size is drawn in the invalid colour) and undo/redo
+  - the dock has a `Connection` tool button, a `ConnectionPlacement` side picker and a separate Connection Properties editor for the selected connection point's `side`, `connection_id` and `size`
+  - `Tool.selection_changed` now carries the selected `SemanticBrush`; `SelectTool` and `ConnectionTool` route markers and connection points to the dock, and tool switches or leaving authoring mode clear the selection
+  - dock property edits re-run validation through the `marker_edited` and `connection_edited` signals
+  - `EditorValidation` runs `ConnectionPointValidator` on data built by `BakeConnectionsStep`, so connection rules surface in the dock without duplicating Core logic
+- Added `ConnectionSideOptions` and headless tests for the connection tool, side options, selection forwarding and connection validation. Review fixes: emit the placed connection on `selection_changed`, wire dock edits to validation, return registration success instead of tracking a freed brush, and move dock signals into `gdlint` order.
+- Updated `world_editor/World Editor Architecture.md` and the connection editing plan.
+
 ## 2026-11-26
 
 - Implemented the Echo World Editor Marker Editing milestone:

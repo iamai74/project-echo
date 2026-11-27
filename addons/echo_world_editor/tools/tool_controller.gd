@@ -21,7 +21,7 @@ signal edited
 ##
 ## Forwarded from the active tool's `selection_changed` signal so the plugin
 ## can connect once instead of tracking tool switches.
-signal selection_changed(marker: MarkerBrush)
+signal selection_changed(brush: SemanticBrush)
 
 ## Registered tool instances, keyed by id.
 var _tools: Dictionary[String, Tool] = {}
@@ -97,7 +97,7 @@ func set_active_tool(id: String) -> bool:
 	_last_active_id = id
 
 	# The previous tool's selection belonged to that tool. Announce an empty
-	# selection so the dock does not keep editing a marker the new tool does
+	# selection so the dock does not keep editing a node the new tool does
 	# not track.
 	selection_changed.emit(null)
 	return true
@@ -220,5 +220,5 @@ func _disconnect_selection_changed(tool: Tool) -> void:
 
 
 ## Forward the active tool's `selection_changed` signal.
-func _forward_selection_changed(marker: MarkerBrush) -> void:
-	selection_changed.emit(marker)
+func _forward_selection_changed(brush: SemanticBrush) -> void:
+	selection_changed.emit(brush)

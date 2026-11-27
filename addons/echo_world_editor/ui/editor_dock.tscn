@@ -45,6 +45,9 @@ text = "Brush"
 [node name="marker_tool_button" type="CheckButton" parent="VBoxContainer"]
 text = "Marker"
 
+[node name="connection_tool_button" type="CheckButton" parent="VBoxContainer"]
+text = "Connection"
+
 [node name="brush_type_option_button" type="OptionButton" parent="VBoxContainer"]
 visible = false
 
@@ -55,6 +58,14 @@ visible = false
 text = "Marker Type"
 
 [node name="marker_type_option_button" type="OptionButton" parent="VBoxContainer/MarkerPlacement"]
+
+[node name="ConnectionPlacement" type="VBoxContainer" parent="VBoxContainer"]
+visible = false
+
+[node name="connection_placement_label" type="Label" parent="VBoxContainer/ConnectionPlacement"]
+text = "Connection Side"
+
+[node name="connection_side_option_button" type="OptionButton" parent="VBoxContainer/ConnectionPlacement"]
 
 [node name="MarkerProperties" type="VBoxContainer" parent="VBoxContainer"]
 visible = false
@@ -77,6 +88,37 @@ text = "Marker ID"
 
 [node name="marker_id_line_edit" type="LineEdit" parent="VBoxContainer/MarkerProperties"]
 
+[node name="ConnectionProperties" type="VBoxContainer" parent="VBoxContainer"]
+visible = false
+
+[node name="connection_properties_label" type="Label" parent="VBoxContainer/ConnectionProperties"]
+text = "Connection Properties"
+
+[node name="connection_side_label" type="Label" parent="VBoxContainer/ConnectionProperties"]
+text = "Side"
+
+[node name="connection_side_option_button" type="OptionButton" parent="VBoxContainer/ConnectionProperties"]
+
+[node name="connection_id_label" type="Label" parent="VBoxContainer/ConnectionProperties"]
+text = "Connection ID"
+
+[node name="connection_id_line_edit" type="LineEdit" parent="VBoxContainer/ConnectionProperties"]
+
+[node name="connection_size_label" type="Label" parent="VBoxContainer/ConnectionProperties"]
+text = "Size"
+
+[node name="connection_size_x" type="SpinBox" parent="VBoxContainer/ConnectionProperties"]
+step = 1
+min_value = 1
+max_value = 100
+value = 1
+
+[node name="connection_size_y" type="SpinBox" parent="VBoxContainer/ConnectionProperties"]
+step = 1
+min_value = 1
+max_value = 100
+value = 1
+
 [node name="validation_section_label" type="Label" parent="VBoxContainer"]
 text = "Validation"
 
@@ -94,3 +136,9 @@ visible = false
 [connection signal="item_selected" from="VBoxContainer/MarkerProperties/marker_property_type_option_button" to="." method="_on_marker_property_type_selected"]
 [connection signal="text_changed" from="VBoxContainer/MarkerProperties/content_id_line_edit" to="." method="_on_content_id_changed"]
 [connection signal="text_changed" from="VBoxContainer/MarkerProperties/marker_id_line_edit" to="." method="_on_marker_id_changed"]
+[connection signal="toggled" from="VBoxContainer/connection_tool_button" to="." method="_on_connection_tool_button_toggled"]
+[connection signal="item_selected" from="VBoxContainer/ConnectionPlacement/connection_side_option_button" to="." method="_on_connection_placement_side_selected"]
+[connection signal="item_selected" from="VBoxContainer/ConnectionProperties/connection_side_option_button" to="." method="_on_connection_side_selected"]
+[connection signal="text_changed" from="VBoxContainer/ConnectionProperties/connection_id_line_edit" to="." method="_on_connection_id_changed"]
+[connection signal="value_changed" from="VBoxContainer/ConnectionProperties/connection_size_x" to="." method="_on_connection_size_x_changed"]
+[connection signal="value_changed" from="VBoxContainer/ConnectionProperties/connection_size_y" to="." method="_on_connection_size_y_changed"]

@@ -43,8 +43,7 @@ func get_name() -> String:
 
 ## Select the given brush, clearing any previous selection.
 ##
-## Emits `selection_changed` once with the marker when a `MarkerBrush` was
-## selected, or with `null` for any other brush type.
+## Emits `selection_changed` once with the selected brush.
 func select_brush(brush: SemanticBrush) -> void:
 	_reset_selection()
 	if not is_instance_valid(brush):
@@ -52,10 +51,7 @@ func select_brush(brush: SemanticBrush) -> void:
 		return
 	brush.selected = true
 	_selected_brushes.append(brush)
-	if brush is MarkerBrush:
-		selection_changed.emit(brush as MarkerBrush)
-	else:
-		selection_changed.emit(null)
+	selection_changed.emit(brush)
 
 
 ## Clear the current selection, resetting `selected` on all tracked brushes.

@@ -22,10 +22,10 @@ signal edited
 
 ## Emitted when the selection changes.
 ##
-## `marker` is the newly selected `MarkerBrush`, or `null` when the selection
-## is cleared or the selected brush is not a marker. The plugin forwards this
-## to the dock so it can show or hide the marker property editor.
-signal selection_changed(marker: MarkerBrush)
+## `brush` is the newly selected `SemanticBrush`, or `null` when the selection
+## is cleared. The plugin forwards this to the dock so it can show or hide the
+## property editor.
+signal selection_changed(brush: SemanticBrush)
 
 ## Stable identifier for the base `Tool`.
 ##

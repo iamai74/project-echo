@@ -21,6 +21,7 @@ var _context: ToolContext = null
 var _brush_a: _TestBrush = null
 var _brush_b: _TestBrush = null
 var _marker_brush: MarkerBrush = null
+var _connection_brush: ConnectionPointBrush = null
 
 
 func before_test() -> void:
@@ -39,6 +40,10 @@ func before_test() -> void:
 	_marker_brush.position = Vector2(32, 32)
 	_marker_brush.size = Vector2i.ONE
 	_marker_brush.enabled = true
+	_connection_brush = ConnectionPointBrush.new()
+	_connection_brush.position = Vector2(32, 32)
+	_connection_brush.size = Vector2i(2, 1)
+	_connection_brush.enabled = true
 
 
 func after_test() -> void:
@@ -51,6 +56,9 @@ func after_test() -> void:
 	if _marker_brush != null:
 		_marker_brush.queue_free()
 		_marker_brush = null
+	if _connection_brush != null:
+		_connection_brush.queue_free()
+		_connection_brush = null
 	_select_tool = null
 	_context = null
 
@@ -444,6 +452,65 @@ func test_delete_key_removes_marker_brush_from_parent() -> void:
 	parent.free()
 
 
+# --- Regression: ConnectionPointBrush selection ---
+
+## Stage 7 adds connection-point editing. These tests confirm SelectTool
+## still selects, moves and deletes ConnectionPointBrush nodes.
+
+func test_select_connection_point_brush_sets_selected_true() -> void:
+	_select_tool.select_brush(_connection_brush)
+
+	assert_bool(_connection_brush.selected).is_true()
+
+
+func test_clear_selection_resets_connection_point_brush_selected() -> void:
+	_select_tool.select_brush(_connection_brush)
+	_select_tool.clear_selection()
+
+	assert_bool(_connection_brush.selected).is_false()
+	assert_bool(_select_tool.has_selection()).is_false()
+
+
+func test_get_selected_brushes_returns_connection_point_brush() -> void:
+	_select_tool.select_brush(_connection_brush)
+
+	var selected: Array[SemanticBrush] = _select_tool.get_selected_brushes()
+	assert_array(selected).has_size(1)
+	assert_object(selected[0]).is_equal(_connection_brush)
+	assert_bool(selected[0] is ConnectionPointBrush).is_true()
+
+
+func test_drag_motion_moves_connection_point_brush() -> void:
+	_context.editor_config.set_snap_enabled(false)
+	_select_tool.select_brush(_connection_brush)
+	_connection_brush.position = Vector2.ZERO
+	_select_tool._start_drag(_connection_brush, Vector2(100.0, 100.0))
+
+	_select_tool._apply_drag_world_position(Vector2(150.0, 150.0))
+
+	# Delta is (50, 50); position = original (0, 0) + delta.
+	assert_float(_connection_brush.position.x).is_equal(50.0)
+	assert_float(_connection_brush.position.y).is_equal(50.0)
+
+
+func test_delete_key_removes_connection_point_brush_from_parent() -> void:
+	var parent := Node2D.new()
+	parent.add_child(_connection_brush)
+	_select_tool.select_brush(_connection_brush)
+
+	var child_count_before: int = parent.get_child_count()
+
+	var event := InputEventKey.new()
+	event.keycode = KEY_DELETE
+	event.pressed = true
+
+	assert_bool(_select_tool.process_input(event)).is_true()
+	assert_bool(_select_tool.has_selection()).is_false()
+	assert_int(parent.get_child_count()).is_equal(child_count_before - 1)
+
+	parent.free()
+
+
 # --- Selection signal ---
 
 ## Selecting a MarkerBrush emits the marker so the dock can edit its properties.
@@ -459,14 +526,45 @@ func test_selecting_marker_emits_marker() -> void:
 	assert_object(received[0]).is_equal(_marker_brush)
 
 
-## Selecting a non-marker brush emits null because there is no marker to edit.
-func test_selecting_non_marker_emits_null() -> void:
+## Stage 7 generalized `selection_changed` to `SemanticBrush`. Selecting a
+## brush that is neither a marker nor a connection point emits the brush
+## itself, so the plugin can clear both dock sections for that type.
+func test_selecting_non_marker_emits_the_brush() -> void:
 	var received: Array = []
 	_select_tool.selection_changed.connect(
-		func(marker: MarkerBrush) -> void: received.append(marker)
+		func(brush: SemanticBrush) -> void: received.append(brush)
 	)
 
 	_select_tool.select_brush(_brush_a)
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_equal(_brush_a)
+
+
+## Selecting a ConnectionPointBrush emits the brush itself (not null) after
+## the signal generalization, so the dock can show connection properties.
+func test_selecting_connection_point_emits_the_brush() -> void:
+	var received: Array = []
+	_select_tool.selection_changed.connect(
+		func(brush: SemanticBrush) -> void: received.append(brush)
+	)
+
+	_select_tool.select_brush(_connection_brush)
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_equal(_connection_brush)
+	assert_bool(received[0] is ConnectionPointBrush).is_true()
+
+
+## Clearing a connection-point selection emits null once.
+func test_clear_connection_selection_emits_null() -> void:
+	_select_tool.select_brush(_connection_brush)
+	var received: Array = []
+	_select_tool.selection_changed.connect(
+		func(brush: SemanticBrush) -> void: received.append(brush)
+	)
+
+	_select_tool.clear_selection()
 
 	assert_array(received).has_size(1)
 	assert_object(received[0]).is_null()
