@@ -65,9 +65,18 @@ Milestone 7, **Connection Editing**, is implemented:
 - `EditorValidation` now also runs `ConnectionPointValidator` on data built by `BakeConnectionsStep`; connection rules (side, size, orientation, bounds, edge contact, id and overlap) surface in the dock without duplicating Core logic.
 - The tools, `ConnectionSideOptions`, selection forwarding and the connection validation chain have headless GdUnit4 coverage. Clicking, live undo/redo and the dock sections inside the real editor have not yet been observed by a human.
 
+Milestone 8, **Validation UI**, is implemented:
+
+- `ValidationAdapter` turns Core `BakeIssue`s into `ValidationIssue` records and resolves each one to its source `SemanticBrush` by grid position, using the message prefix as a type hint. Cell-level issues (duplicate cell, overlap, topology, semantic cell) stay non-navigable.
+- The adapter also owns severity presentation and the author-facing `is_safe_to_bake` check: a room is safe when the last run has no ERROR or FATAL issues. `BakePipeline` itself only stops on FATAL, so Stage 9 decides whether errors also block.
+- The dock's Validation Results panel lists every issue with severity, message and grid position, shows an empty state and a safe-to-bake chip, exposes a Revalidate button, and clears when the scene changes or is not an authoring room.
+- Clicking "Go" selects the responsible brush and centres the 2D viewport on the issue cell. Cell-level issues centre the viewport without a selection.
+- `EchoWorldEditorPlugin.is_validation_safe_to_bake()` exposes the last run for the Stage 9 bake gate. Validation rules stay in Core and `EditorValidation` remains the single entry point.
+- The adapter and result model have headless GdUnit4 coverage. The dock panel and the real viewport centring still need a human pass in the editor; see the Stage 8 verification record.
+
 The dock builds on Godot's `EditorDock` class, which is marked experimental in Godot 4.7 and may change in future engine versions.
 
-See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md`, `docs/world_editor/verification/04_brush_registry_verification.md` and `docs/world_editor/verification/05_brush_editing_verification.md` for the verification records. The marker and connection editing plans and their manual checks are in `docs/world_editor/implementation/06_marker_editing_plan.md` and `docs/world_editor/implementation/07_connection_editing_plan.md`.
+See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md`, `docs/world_editor/verification/04_brush_registry_verification.md` and `docs/world_editor/verification/05_brush_editing_verification.md` for the verification records. The marker and connection editing plans and their manual checks are in `docs/world_editor/implementation/06_marker_editing_plan.md` and `docs/world_editor/implementation/07_connection_editing_plan.md`. The validation UI plan and its verification record are in `docs/world_editor/implementation/08_validation_ui_plan.md` and `docs/world_editor/verification/08_validation_ui_verification.md`.
 
 ## 2. Goals
 

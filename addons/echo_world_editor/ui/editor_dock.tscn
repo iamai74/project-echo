@@ -125,6 +125,30 @@ text = "Validation"
 [node name="validation_status_label" type="Label" parent="VBoxContainer"]
 visible = false
 
+[node name="validation_results" type="VBoxContainer" parent="VBoxContainer"]
+visible = false
+
+[node name="validation_header" type="HBoxContainer" parent="VBoxContainer/validation_results"]
+
+[node name="validation_counts_label" type="Label" parent="VBoxContainer/validation_results/validation_header"]
+text = ""
+
+[node name="validation_safe_to_bake_label" type="Label" parent="VBoxContainer/validation_results/validation_header"]
+text = ""
+
+[node name="validation_scroll_container" type="ScrollContainer" parent="VBoxContainer/validation_results"]
+custom_minimum_size = Vector2(0, 120)
+
+[node name="validation_issue_list" type="VBoxContainer" parent="VBoxContainer/validation_results/validation_scroll_container"]
+size_flags_horizontal = 3
+
+[node name="validation_empty_label" type="Label" parent="VBoxContainer/validation_results"]
+text = "No validation issues"
+visible = false
+
+[node name="validation_revalidate_button" type="Button" parent="VBoxContainer/validation_results"]
+text = "Revalidate"
+
 [connection signal="toggled" from="VBoxContainer/show_grid_button" to="." method="_on_show_grid_toggled"]
 [connection signal="toggled" from="VBoxContainer/snap_enabled_button" to="." method="_on_snap_enabled_toggled"]
 [connection signal="toggled" from="VBoxContainer/show_preview_button" to="." method="_on_show_preview_visible_toggled"]
