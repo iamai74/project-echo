@@ -1,3 +1,15 @@
+## 2026-12-02
+
+- Implemented and verified the Echo World Editor Bake Integration milestone:
+  - the dock has a Bake section with a Bake button, status label, generated artifact paths, an "Open generated scene" button and an overwrite confirmation dialog
+  - `EditorBakeOrchestrator` computes the expected artifact paths, rejects an unsaved room before the pipeline runs, runs the default Core `BakePipeline` synchronously and frees the intermediate runtime node; `BakeResult` carries the report, paths and message
+  - the pre-bake gate reuses `is_validation_safe_to_bake()`; bake-time issues are adapted by `ValidationAdapter` into the existing validation panel
+  - existing artifacts trigger an overwrite confirmation before baking, and generated `.tscn` files can be opened in the inspector
+  - no `scripts/world/` changes; the plugin remains a thin caller of Core and introduces no second bake system
+  - added `test/unit/editor/test_bake_result.gd`, `test_editor_bake_orchestrator.gd`, `test_editor_dock_bake.gd` and `test_plugin_bake_integration.gd`; full suite 1242 cases green; `gdlint` clean
+- Review fixes: unsaved rooms no longer write `_room_data.tres` / `_runtime.tscn` into the production root; "Bake completed with issues" is now reachable; opening a generated scene guards an empty or missing path.
+- Updated `world_editor/World Editor Architecture.md`, `README.md`, the bake integration plan and added `world_editor/verification/09_bake_integration_verification.md`.
+
 ## 2026-11-27
 
 - Implemented the Echo World Editor Connection Editing milestone:

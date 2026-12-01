@@ -149,6 +149,36 @@ visible = false
 [node name="validation_revalidate_button" type="Button" parent="VBoxContainer/validation_results"]
 text = "Revalidate"
 
+[node name="bake_section" type="VBoxContainer" parent="VBoxContainer"]
+visible = false
+
+[node name="bake_section_label" type="Label" parent="VBoxContainer/bake_section"]
+text = "Bake"
+
+[node name="bake_button" type="Button" parent="VBoxContainer/bake_section"]
+text = "Bake Room"
+disabled = true
+
+[node name="bake_status_label" type="Label" parent="VBoxContainer/bake_section"]
+text = ""
+visible = false
+
+[node name="bake_artifacts_container" type="VBoxContainer" parent="VBoxContainer/bake_section"]
+visible = false
+
+[node name="bake_room_data_label" type="Label" parent="VBoxContainer/bake_section/bake_artifacts_container"]
+text = ""
+
+[node name="bake_runtime_label" type="Label" parent="VBoxContainer/bake_section/bake_artifacts_container"]
+text = ""
+
+[node name="bake_open_scene_button" type="Button" parent="VBoxContainer/bake_section/bake_artifacts_container"]
+text = "Open generated scene"
+
+[node name="bake_overwrite_dialog" type="ConfirmationDialog" parent="VBoxContainer/bake_section"]
+visible = false
+dialog_text = "The following files already exist and will be overwritten:"
+
 [connection signal="toggled" from="VBoxContainer/show_grid_button" to="." method="_on_show_grid_toggled"]
 [connection signal="toggled" from="VBoxContainer/snap_enabled_button" to="." method="_on_snap_enabled_toggled"]
 [connection signal="toggled" from="VBoxContainer/show_preview_button" to="." method="_on_show_preview_visible_toggled"]

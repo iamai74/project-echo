@@ -74,9 +74,19 @@ Milestone 8, **Validation UI**, is implemented:
 - `EchoWorldEditorPlugin.is_validation_safe_to_bake()` exposes the last run for the Stage 9 bake gate. Validation rules stay in Core and `EditorValidation` remains the single entry point.
 - The adapter and result model have headless GdUnit4 coverage. The dock panel and the real viewport centring still need a human pass in the editor; see the Stage 8 verification record.
 
+Milestone 9, **Bake Integration**, is implemented:
+
+- The dock has a Bake section with a Bake button, status label, generated artifact paths, an "Open generated scene" button and an overwrite confirmation dialog.
+- `EditorBakeOrchestrator` computes the expected artifact paths from the room's scene file path, then builds a `RoomBakeContext` with only `room` and `report` set and runs the default Core `BakePipeline` synchronously. All collection, semantic processing, validation, building, theming and saving stay in Core; the plugin does not recreate steps or introduce a second bake system.
+- An unsaved room fails before the pipeline runs, so no artifact with an empty basename is written into the production output root. The intermediate `runtime_room` node is freed after the pipeline has packed and saved it.
+- `BakeResult` carries the success flag, the Core `BakeReport`, the two artifact paths and a message. `success` means no FATAL issue stopped the pipeline; warnings and errors are presented as "Bake completed with issues".
+- The pre-bake gate reuses Stage 8's `is_validation_safe_to_bake()`. Bake-time issues from the pipeline report are adapted by `ValidationAdapter` and shown in the existing validation panel, so authoring-time and bake-time issues share one surface.
+- Existing artifacts trigger an overwrite confirmation before baking; partial outputs after a failure are reported but never auto-deleted.
+- The orchestrator, result model and dock/plugin structure have headless GdUnit4 coverage. Live editor interaction (button click, overwrite dialog, opening the generated scene) still needs a human pass; see the Stage 9 verification record.
+
 The dock builds on Godot's `EditorDock` class, which is marked experimental in Godot 4.7 and may change in future engine versions.
 
-See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md`, `docs/world_editor/verification/04_brush_registry_verification.md` and `docs/world_editor/verification/05_brush_editing_verification.md` for the verification records. The marker and connection editing plans and their manual checks are in `docs/world_editor/implementation/06_marker_editing_plan.md` and `docs/world_editor/implementation/07_connection_editing_plan.md`. The validation UI plan and its verification record are in `docs/world_editor/implementation/08_validation_ui_plan.md` and `docs/world_editor/verification/08_validation_ui_verification.md`.
+See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md`, `docs/world_editor/verification/04_brush_registry_verification.md` and `docs/world_editor/verification/05_brush_editing_verification.md` for the verification records. The marker and connection editing plans and their manual checks are in `docs/world_editor/implementation/06_marker_editing_plan.md` and `docs/world_editor/implementation/07_connection_editing_plan.md`. The validation UI plan and its verification record are in `docs/world_editor/implementation/08_validation_ui_plan.md` and `docs/world_editor/verification/08_validation_ui_verification.md`. The bake integration plan and its verification record are in `docs/world_editor/implementation/09_bake_integration_plan.md` and `docs/world_editor/verification/09_bake_integration_verification.md`.
 
 ## 2. Goals
 

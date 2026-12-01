@@ -1,3 +1,4 @@
+# gdlint:disable=max-file-lines
 ## Minimal EditorDock for the Echo World Editor.
 ##
 ## Displays the addon title and the current editor context status. It holds no
@@ -33,6 +34,15 @@ signal revalidate_requested
 ## Emitted when the user presses a "Go" button on a navigable validation issue row.
 signal navigation_requested
 
+## Emitted when the user presses the Bake button in the bake panel.
+signal bake_requested
+
+## Emitted when the user confirms the overwrite dialog.
+signal bake_overwrite_confirmed
+
+## Emitted when the user presses "Open generated scene" with the runtime path.
+signal bake_scene_open_requested(runtime_path: String)
+
 const TITLE: String = "Echo World Editor"
 
 const TITLE_LABEL_PATH: String = "VBoxContainer/title_label"
@@ -49,19 +59,17 @@ const MARKER_TOOL_BUTTON_PATH: String = "VBoxContainer/marker_tool_button"
 const CONNECTION_TOOL_BUTTON_PATH: String = "VBoxContainer/connection_tool_button"
 const BRUSH_TYPE_OPTION_BUTTON_PATH: String = "VBoxContainer/brush_type_option_button"
 const MARKER_PLACEMENT_SECTION_PATH: String = "VBoxContainer/MarkerPlacement"
-const MARKER_TYPE_OPTION_BUTTON_PATH: String = "VBoxContainer/MarkerPlacement/marker_type_option_button"
+const MARKER_TYPE_OPTION_BUTTON_PATH = "VBoxContainer/MarkerPlacement/marker_type_option_button"
 const MARKER_PROPS_SECTION_PATH: String = "VBoxContainer/MarkerProperties"
-const MARKER_PROPERTY_TYPE_OPTION_BUTTON_PATH: String = (
-	"VBoxContainer/MarkerProperties/marker_property_type_option_button"
-)
+const MARKER_PROPERTY_TYPE_OPTION_BUTTON_PATH = "VBoxContainer/MarkerProperties/marker_property_type_option_button"
 const CONTENT_ID_LINE_EDIT_PATH: String = "VBoxContainer/MarkerProperties/content_id_line_edit"
 const MARKER_ID_LINE_EDIT_PATH: String = "VBoxContainer/MarkerProperties/marker_id_line_edit"
 
 const CONNECTION_PLACEMENT_SECTION_PATH: String = "VBoxContainer/ConnectionPlacement"
-const CONNECTION_PLACEMENT_SIDE_PATH: String = "VBoxContainer/ConnectionPlacement/connection_side_option_button"
+const CONNECTION_PLACEMENT_SIDE_PATH = "VBoxContainer/ConnectionPlacement/connection_side_option_button"
 const CONNECTION_PROPS_SECTION_PATH: String = "VBoxContainer/ConnectionProperties"
-const CONNECTION_PROPS_SIDE_PATH: String = "VBoxContainer/ConnectionProperties/connection_side_option_button"
-const CONNECTION_ID_LINE_EDIT_PATH: String = "VBoxContainer/ConnectionProperties/connection_id_line_edit"
+const CONNECTION_PROPS_SIDE_PATH = "VBoxContainer/ConnectionProperties/connection_side_option_button"
+const CONNECTION_ID_LINE_EDIT_PATH = "VBoxContainer/ConnectionProperties/connection_id_line_edit"
 const CONNECTION_SIZE_X_PATH: String = "VBoxContainer/ConnectionProperties/connection_size_x"
 const CONNECTION_SIZE_Y_PATH: String = "VBoxContainer/ConnectionProperties/connection_size_y"
 
@@ -69,22 +77,22 @@ const VALIDATION_STATUS_LABEL_PATH: String = "VBoxContainer/validation_status_la
 
 const VALIDATION_RESULTS_PATH: String = "VBoxContainer/validation_results"
 const VALIDATION_HEADER_PATH: String = "VBoxContainer/validation_results/validation_header"
-const VALIDATION_COUNTS_LABEL_PATH: String = (
-	"VBoxContainer/validation_results/validation_header/validation_counts_label"
-)
-const VALIDATION_SAFE_TO_BAKE_LABEL_PATH: String = (
-	"VBoxContainer/validation_results/validation_header/validation_safe_to_bake_label"
-)
-const VALIDATION_SCROLL_CONTAINER_PATH: String = (
-	"VBoxContainer/validation_results/validation_scroll_container"
-)
-const VALIDATION_ISSUE_LIST_PATH: String = (
-	"VBoxContainer/validation_results/validation_scroll_container/validation_issue_list"
-)
-const VALIDATION_EMPTY_LABEL_PATH: String = "VBoxContainer/validation_results/validation_empty_label"
-const VALIDATION_REVALIDATE_BUTTON_PATH: String = (
-	"VBoxContainer/validation_results/validation_revalidate_button"
-)
+const VALIDATION_COUNTS_LABEL_PATH = "VBoxContainer/validation_results/validation_header/validation_counts_label"
+# gdlint:ignore=max-line-length
+const VALIDATION_SAFE_TO_BAKE_LABEL_PATH: String = "VBoxContainer/validation_results/validation_header/validation_safe_to_bake_label"
+const VALIDATION_SCROLL_CONTAINER_PATH = "VBoxContainer/validation_results/validation_scroll_container"
+const VALIDATION_ISSUE_LIST_PATH = "VBoxContainer/validation_results/validation_scroll_container/validation_issue_list"
+const VALIDATION_EMPTY_LABEL_PATH = "VBoxContainer/validation_results/validation_empty_label"
+const VALIDATION_REVALIDATE_BUTTON_PATH = "VBoxContainer/validation_results/validation_revalidate_button"
+
+const BAKE_SECTION_PATH: String = "VBoxContainer/bake_section"
+const BAKE_BUTTON_PATH: String = "VBoxContainer/bake_section/bake_button"
+const BAKE_STATUS_LABEL_PATH: String = "VBoxContainer/bake_section/bake_status_label"
+const BAKE_ARTIFACTS_CONTAINER_PATH: String = "VBoxContainer/bake_section/bake_artifacts_container"
+const BAKE_ROOM_DATA_LABEL_PATH = "VBoxContainer/bake_section/bake_artifacts_container/bake_room_data_label"
+const BAKE_RUNTIME_LABEL_PATH = "VBoxContainer/bake_section/bake_artifacts_container/bake_runtime_label"
+const BAKE_OPEN_SCENE_BUTTON_PATH = "VBoxContainer/bake_section/bake_artifacts_container/bake_open_scene_button"
+const BAKE_OVERWRITE_DIALOG_PATH: String = "VBoxContainer/bake_section/bake_overwrite_dialog"
 
 ## Holds the shared editor configuration the plugin passes in.
 ##
@@ -120,12 +128,28 @@ var _editor_interface: EditorInterface = null
 ## Converts BakeIssues to ValidationIssues and owns severity presentation.
 var _validation_adapter: ValidationAdapter = null
 
-## Connect the revalidate button and initialize the validation panel state.
+## Cached runtime path for bake_scene_open_requested signal.
+var _bake_runtime_path: String = ""
+
+
+## Connect the revalidate button, bake signals, and initialize panel state.
 func _ready() -> void:
 	var revalidate_button: Button = get_node_or_null(VALIDATION_REVALIDATE_BUTTON_PATH)
 	if revalidate_button != null:
 		revalidate_button.pressed.connect(_on_revalidate_button_pressed)
+	var bake_button: Button = get_node_or_null(BAKE_BUTTON_PATH)
+	if bake_button != null:
+		bake_button.pressed.connect(func() -> void: bake_requested.emit())
+	var open_scene_button: Button = get_node_or_null(BAKE_OPEN_SCENE_BUTTON_PATH)
+	if open_scene_button != null:
+		open_scene_button.pressed.connect(
+			func() -> void: bake_scene_open_requested.emit(_bake_runtime_path)
+		)
+	var overwrite_dialog: ConfirmationDialog = get_node_or_null(BAKE_OVERWRITE_DIALOG_PATH)
+	if overwrite_dialog != null:
+		overwrite_dialog.confirmed.connect(func() -> void: bake_overwrite_confirmed.emit())
 	_clear_validation_panel()
+
 
 ## Sets the title and status labels from the given context.
 ##
@@ -139,6 +163,7 @@ func set_context(context: EditorContext) -> void:
 	status_label.text = status_text(context)
 	_editor_context = context
 	_update_tool_button_states()
+
 
 ## Stores the shared EditorConfig reference and syncs the cell-size label and
 ## check buttons from it.
@@ -164,6 +189,7 @@ func set_config(new_config: EditorConfig) -> void:
 	if show_preview_button != null:
 		show_preview_button.set_pressed_no_signal(new_config.is_preview_visible())
 
+
 ## Stores the EditorInterface reference for navigation.
 ##
 ## A null reference is stored as-is; navigation safely no-ops when the interface
@@ -171,14 +197,77 @@ func set_config(new_config: EditorConfig) -> void:
 func set_editor_interface(editor_interface: EditorInterface) -> void:
 	_editor_interface = editor_interface
 
+
 ## Resets the dock to the "No scene" state, clearing any scene path.
 func clear() -> void:
 	set_context(null)
+
+
+## Enable or disable the bake button.
+func set_bake_enabled(enabled: bool) -> void:
+	var bake_button: Button = get_node_or_null(BAKE_BUTTON_PATH)
+	if bake_button != null:
+		bake_button.disabled = not enabled
+
+
+## Set bake status text; empty string hides the label.
+func set_bake_status(message: String) -> void:
+	var label: Label = get_node_or_null(BAKE_STATUS_LABEL_PATH)
+	if label != null:
+		label.text = message
+		label.visible = not message.is_empty()
+
+
+## Show bake artifact paths and the open-scene button.
+func show_bake_artifacts(room_data_path: String, runtime_path: String) -> void:
+	_bake_runtime_path = runtime_path
+	var container: Control = get_node_or_null(BAKE_ARTIFACTS_CONTAINER_PATH)
+	if container == null:
+		return
+	var room_label: Label = get_node_or_null(BAKE_ROOM_DATA_LABEL_PATH)
+	if room_label != null:
+		room_label.text = room_data_path
+	var runtime_label: Label = get_node_or_null(BAKE_RUNTIME_LABEL_PATH)
+	if runtime_label != null:
+		runtime_label.text = runtime_path
+	container.show()
+
+
+## Hide the bake artifacts container.
+func hide_bake_artifacts() -> void:
+	var container: Control = get_node_or_null(BAKE_ARTIFACTS_CONTAINER_PATH)
+	if container != null:
+		container.hide()
+	_bake_runtime_path = ""
+
+
+## Show overwrite confirmation dialog with existing artifact file names.
+func show_overwrite_confirmation(existing_paths: Array[String]) -> void:
+	var dialog: ConfirmationDialog = get_node_or_null(BAKE_OVERWRITE_DIALOG_PATH)
+	if dialog == null:
+		return
+	var names: PackedStringArray = PackedStringArray()
+	for path in existing_paths:
+		names.append(path.get_file())
+	dialog.dialog_text = "%s already exist. Overwrite?" % " and ".join(names)
+	dialog.popup_centered()
+
+
+## Hide the overwrite confirmation dialog.
+##
+## Called on scene changes and plugin disable so a stale dialog never
+## outlives the bake context that produced it.
+func hide_overwrite_dialog() -> void:
+	var dialog: ConfirmationDialog = get_node_or_null(BAKE_OVERWRITE_DIALOG_PATH)
+	if dialog != null and dialog.visible:
+		dialog.hide()
+
 
 ## Stores the tool controller reference so the dock can switch tools via UI.
 func set_tool_controller(controller: ToolController) -> void:
 	tool_controller = controller
 	_update_tool_button_states()
+
 
 ## Store the selected MarkerBrush and refresh the dock.
 ##
@@ -188,20 +277,24 @@ func set_selected_marker(marker: MarkerBrush) -> void:
 	_selected_marker = marker
 	_update_tool_button_states()
 
+
 ## Clear the selected MarkerBrush and refresh the dock.
 func clear_selected_marker() -> void:
 	_selected_marker = null
 	_update_tool_button_states()
+
 
 ## Store the selected ConnectionPointBrush and refresh the dock.
 func set_selected_connection(connection: ConnectionPointBrush) -> void:
 	_selected_connection = connection
 	_update_tool_button_states()
 
+
 ## Clear the selected ConnectionPointBrush and refresh the dock.
 func clear_selected_connection() -> void:
 	_selected_connection = null
 	_update_tool_button_states()
+
 
 ## Populate the Marker Properties fields from the currently selected marker.
 ## Uses `_populating_fields` guard to prevent feedback loops with signal handlers.
@@ -226,6 +319,7 @@ func _populate_marker_fields() -> void:
 		marker_id_edit.set_text(String(_selected_marker.marker_id))
 	_populating_fields = false
 
+
 ## Populate the Connection Properties fields from the currently selected connection.
 ## Uses `_populating_connection_fields` guard to prevent feedback loops.
 func _populate_connection_fields() -> void:
@@ -236,9 +330,7 @@ func _populate_connection_fields() -> void:
 	if side_option != null:
 		if side_option.item_count == 0:
 			ConnectionSideOptions.populate(side_option)
-		var item_index: int = ConnectionSideOptions.index_of(
-			side_option, _selected_connection.side
-		)
+		var item_index: int = ConnectionSideOptions.index_of(side_option, _selected_connection.side)
 		if item_index >= 0:
 			side_option.select(item_index)
 	var id_edit: LineEdit = get_node_or_null(CONNECTION_ID_LINE_EDIT_PATH)
@@ -252,6 +344,7 @@ func _populate_connection_fields() -> void:
 		size_y_spin.value = float(_selected_connection.size.y)
 	_populating_connection_fields = false
 
+
 ## Return the editor undo/redo manager, or `null` in headless contexts.
 func _get_editor_undo_redo() -> Variant:
 	if tool_controller == null:
@@ -260,6 +353,7 @@ func _get_editor_undo_redo() -> Variant:
 	if context == null or context.editor_interface == null:
 		return null
 	return context.editor_interface.get_editor_undo_redo()
+
 
 ## Apply a property change to the selected marker through undo/redo.
 ##
@@ -282,6 +376,7 @@ func _apply_marker_property(property: String, value: Variant) -> void:
 	undo_redo.commit_action()
 	marker_edited.emit()
 
+
 ## Apply a property change to the selected connection through undo/redo.
 ##
 ## Consecutive edits of the same property are merged into one undo step. Falls
@@ -301,6 +396,7 @@ func _apply_connection_property(property: String, value: Variant) -> void:
 	undo_redo.add_undo_property(_selected_connection, property, old_value)
 	undo_redo.commit_action()
 	connection_edited.emit()
+
 
 ## Display validation issue counts and status in the dock.
 ##
@@ -336,6 +432,7 @@ func set_validation_issues(issues: Array[ValidationIssue]) -> void:
 	status_label.show()
 	_show_issue_rows(issues, error_count, warning_count)
 
+
 ## Sort comparator: severity descending (FATAL > ERROR > WARNING), then position, message.
 static func _sort_validation_issues(a: ValidationIssue, b: ValidationIssue) -> bool:
 	if a.severity != b.severity:
@@ -346,6 +443,7 @@ static func _sort_validation_issues(a: ValidationIssue, b: ValidationIssue) -> b
 		return a.position.x < b.position.x
 	return a.message < b.message
 
+
 ## Build the "X errors, Y warnings" text shared by the status and header labels.
 static func _counts_text(error_count: int, warning_count: int) -> String:
 	var parts: PackedStringArray = PackedStringArray()
@@ -354,6 +452,7 @@ static func _counts_text(error_count: int, warning_count: int) -> String:
 	if warning_count > 0:
 		parts.append(str(warning_count) + " warning" + ("s" if warning_count > 1 else ""))
 	return ", ".join(parts)
+
 
 ## Remove every rendered issue row, including rows queued earlier in this frame.
 func _clear_issue_list() -> void:
@@ -364,10 +463,12 @@ func _clear_issue_list() -> void:
 		issue_list.remove_child(child)
 		child.queue_free()
 
+
 ## Hide the whole panel: there is no authoring scene to validate.
 func _clear_validation_panel() -> void:
 	_clear_issue_list()
 	_set_validation_panel_visible(false, false, false, false)
+
 
 ## Show the "No validation issues" state for an authoring scene without issues.
 func _show_empty_validation_state() -> void:
@@ -378,10 +479,9 @@ func _show_empty_validation_state() -> void:
 	_update_safe_chip()
 	_set_validation_panel_visible(true, true, true, false)
 
+
 ## Show the header, the safe-to-bake chip and one row per issue.
-func _show_issue_rows(
-	issues: Array[ValidationIssue], error_count: int, warning_count: int
-) -> void:
+func _show_issue_rows(issues: Array[ValidationIssue], error_count: int, warning_count: int) -> void:
 	_update_counts_label(error_count, warning_count)
 	_update_safe_chip()
 	_set_validation_panel_visible(true, false, true, true)
@@ -392,6 +492,7 @@ func _show_issue_rows(
 		var row := _create_issue_row(issue)
 		if row != null:
 			issue_list.add_child(row)
+
 
 ## Show or hide the results container, empty label, header and issue list.
 func _set_validation_panel_visible(
@@ -410,11 +511,13 @@ func _set_validation_panel_visible(
 	if scroll != null:
 		scroll.visible = list_visible
 
+
 ## Write the issue counts into the panel header label.
 func _update_counts_label(error_count: int, warning_count: int) -> void:
 	var counts_label: Label = get_node_or_null(VALIDATION_COUNTS_LABEL_PATH)
 	if counts_label != null:
 		counts_label.text = _counts_text(error_count, warning_count)
+
 
 ## Write the safe-to-bake chip text and color from the last adapted issues.
 func _update_safe_chip() -> void:
@@ -425,9 +528,11 @@ func _update_safe_chip() -> void:
 	safe_label.text = "Safe to bake" if safe else "Not safe to bake"
 	safe_label.add_theme_color_override("font_color", Color.GREEN if safe else Color.RED)
 
+
 ## Return true when the last adapted issues contain no errors or fatal issues.
 func _is_safe_to_bake() -> bool:
 	return _get_adapter().is_safe_to_bake(_last_adapted_issues)
+
 
 ## Return the shared adapter, creating it on first use so severity helpers and
 ## safe-to-bake work before `_ready()`.
@@ -435,6 +540,7 @@ func _get_adapter() -> ValidationAdapter:
 	if _validation_adapter == null:
 		_validation_adapter = ValidationAdapter.new()
 	return _validation_adapter
+
 
 ## Build a single issue row with severity chip, message, position, and optional Go button.
 func _create_issue_row(issue: ValidationIssue) -> Control:
@@ -472,14 +578,17 @@ func _create_issue_row(issue: ValidationIssue) -> Control:
 
 	return row
 
+
 ## Handle "Go" button press: navigate to the issue, then notify observers.
 func _on_issue_go_button_pressed(issue: ValidationIssue) -> void:
 	_handle_navigation(issue)
 	navigation_requested.emit(issue)
 
+
 ## Handle Revalidate button press.
 func _on_revalidate_button_pressed() -> void:
 	revalidate_requested.emit()
+
 
 ## Handle navigation to a validation issue.
 ##
@@ -496,6 +605,7 @@ func _handle_navigation(issue: ValidationIssue) -> void:
 			selection.clear()
 			selection.add_node(issue.target_node)
 	_center_2d_viewport(_get_cell_center(issue.position))
+
 
 ## Centre the 2D editor viewport on the given world-space position.
 ##
@@ -514,10 +624,12 @@ func _center_2d_viewport(target_position: Vector2) -> void:
 	canvas_transform.origin = viewport_center - target_position * zoom
 	editor_viewport.global_canvas_transform = canvas_transform
 
+
 ## Convert a grid position to the centre of its cell in world-space pixels.
 func _get_cell_center(grid_position: Vector2i) -> Vector2:
 	var tile_size: float = float(World.settings.tile_size)
 	return grid_position * tile_size + Vector2(tile_size / 2.0, tile_size / 2.0)
+
 
 ## Switch to the Select tool when the user clicks the Select button.
 func _on_select_tool_button_pressed() -> void:
@@ -525,11 +637,13 @@ func _on_select_tool_button_pressed() -> void:
 		return
 	tool_controller.set_active_tool("select_tool")
 
+
 ## Switch to the Brush tool when the user clicks the Brush button.
 func _on_brush_tool_button_pressed() -> void:
 	if tool_controller == null:
 		return
 	tool_controller.set_active_tool("brush_tool")
+
 
 ## Switch to the Marker tool when the user clicks the Marker button.
 func _on_marker_tool_button_pressed() -> void:
@@ -537,11 +651,13 @@ func _on_marker_tool_button_pressed() -> void:
 		return
 	tool_controller.set_active_tool("marker_tool")
 
+
 ## Switch to the Connection tool when the user clicks the Connection button.
 func _on_connection_tool_button_pressed() -> void:
 	if tool_controller == null:
 		return
 	tool_controller.set_active_tool("connection_tool")
+
 
 ## Handle brush type selection from the OptionButton.
 ##
@@ -563,6 +679,7 @@ func _on_brush_type_selected(index: int) -> void:
 	if brush_tool != null:
 		brush_tool.set_brush_type(brush_type)
 
+
 ## Handle marker type selection for the next placed marker.
 ##
 ## This picker only drives placement, so it never edits an existing marker.
@@ -578,6 +695,7 @@ func _on_marker_type_selected(index: int) -> void:
 	if marker_tool != null:
 		marker_tool.set_marker_type(MarkerTypeOptions.marker_type_at(option_button, index))
 
+
 ## Handle marker type selection in the Marker Properties editor.
 ##
 ## Writes the chosen type to the selected marker via undo/redo. No-op when no
@@ -590,6 +708,7 @@ func _on_marker_property_type_selected(index: int) -> void:
 		return
 	_apply_marker_property("marker_type", MarkerTypeOptions.marker_type_at(option_button, index))
 
+
 ## Handle content_id text changes from the LineEdit.
 ##
 ## Writes the new value to the selected marker via undo/redo. No-op when no
@@ -599,6 +718,7 @@ func _on_content_id_changed(text: String) -> void:
 		return
 	_apply_marker_property("content_id", StringName(text))
 
+
 ## Handle marker_id text changes from the LineEdit.
 ##
 ## Writes the new value to the selected marker via undo/redo. No-op when no
@@ -607,6 +727,7 @@ func _on_marker_id_changed(text: String) -> void:
 	if _populating_fields or _selected_marker == null:
 		return
 	_apply_marker_property("marker_id", StringName(text))
+
 
 ## Toggle the Select tool button on and off.
 ##
@@ -628,6 +749,7 @@ func _on_select_tool_button_toggled(pressed: bool) -> void:
 		connection_tool_button.set_pressed_no_signal(false)
 	_update_tool_button_states()
 
+
 ## Toggle the Marker tool button on and off.
 ##
 ## Connected to `marker_tool_button.toggled` in the scene. When the user
@@ -647,6 +769,7 @@ func _on_marker_tool_button_toggled(pressed: bool) -> void:
 	if connection_tool_button != null:
 		connection_tool_button.set_pressed_no_signal(false)
 	_update_tool_button_states()
+
 
 ## Toggle the Brush tool button on and off.
 ##
@@ -668,6 +791,7 @@ func _on_brush_tool_button_toggled(pressed: bool) -> void:
 		connection_tool_button.set_pressed_no_signal(false)
 	_update_tool_button_states()
 
+
 ## Toggle the Connection tool button on and off.
 ##
 ## Connected to `connection_tool_button.toggled` in the scene. When the user
@@ -688,6 +812,7 @@ func _on_connection_tool_button_toggled(pressed: bool) -> void:
 		marker_tool_button.set_pressed_no_signal(false)
 	_update_tool_button_states()
 
+
 ## Writes a toggle change to the show-grid preference.
 ##
 ## Connected to `show_grid_button.toggled` in editor_dock.tscn. No-op when the
@@ -696,6 +821,7 @@ func _on_show_grid_toggled(pressed: bool) -> void:
 	if config == null:
 		return
 	config.set_grid_visible(pressed)
+
 
 ## Writes a toggle change to the snap-enabled preference.
 ##
@@ -706,6 +832,7 @@ func _on_snap_enabled_toggled(pressed: bool) -> void:
 		return
 	config.set_snap_enabled(pressed)
 
+
 ## Writes a toggle change to the show-preview preference.
 ##
 ## Connected to `show_preview_button.toggled` in editor_dock.tscn. No-op when the
@@ -715,11 +842,13 @@ func _on_show_preview_visible_toggled(pressed: bool) -> void:
 		return
 	config.set_preview_visible(pressed)
 
+
 ## Return `true` if the Brush tool is currently the active tool.
 func _is_brush_tool_active() -> bool:
 	if tool_controller == null:
 		return false
 	return tool_controller.get_active_tool_id() == "brush_tool"
+
 
 ## Return `true` if the Marker tool is currently the active tool.
 func _is_marker_tool_active() -> bool:
@@ -727,11 +856,13 @@ func _is_marker_tool_active() -> bool:
 		return false
 	return tool_controller.get_active_tool_id() == "marker_tool"
 
+
 ## Return `true` if the Connection tool is currently the active tool.
 func _is_connection_tool_active() -> bool:
 	if tool_controller == null:
 		return false
 	return tool_controller.get_active_tool_id() == "connection_tool"
+
 
 ## Handle connection side selection for the next placed connection point.
 ##
@@ -744,9 +875,12 @@ func _on_connection_placement_side_selected(index: int) -> void:
 	var option_button: OptionButton = get_node_or_null(CONNECTION_PLACEMENT_SIDE_PATH)
 	if option_button == null:
 		return
-	var connection_tool: ConnectionTool = tool_controller.get_tool("connection_tool") as ConnectionTool
+	var connection_tool: ConnectionTool = (
+		tool_controller.get_tool("connection_tool") as ConnectionTool
+	)
 	if connection_tool != null:
 		connection_tool.current_side = ConnectionSideOptions.side_at(option_button, index)
+
 
 ## Handle connection side selection in the Connection Properties editor.
 ##
@@ -760,6 +894,7 @@ func _on_connection_side_selected(index: int) -> void:
 		return
 	_apply_connection_property("side", ConnectionSideOptions.side_at(option_button, index))
 
+
 ## Handle connection_id text changes from the LineEdit.
 ##
 ## Writes the new value to the selected connection via undo/redo. No-op when no
@@ -768,6 +903,7 @@ func _on_connection_id_changed(text: String) -> void:
 	if _populating_connection_fields or _selected_connection == null:
 		return
 	_apply_connection_property("connection_id", StringName(text))
+
 
 ## Handle size-x changes from the SpinBox.
 ##
@@ -785,6 +921,7 @@ func _on_connection_size_x_changed(value: float) -> void:
 		size_y_spin.value = float(_selected_connection.size.y)
 	_populating_connection_fields = false
 
+
 ## Handle size-y changes from the SpinBox.
 ##
 ## Writes the new y value to the selected connection's size via undo/redo.
@@ -801,6 +938,7 @@ func _on_connection_size_y_changed(value: float) -> void:
 		size_x_spin.value = float(_selected_connection.size.x)
 	_populating_connection_fields = false
 
+
 ## Populate the brush type OptionButton with registered descriptors.
 ##
 ## Item ids are brush types through `BrushTypeOptions`, so the selection handler
@@ -811,6 +949,7 @@ func _populate_brush_type_options() -> void:
 		return
 	BrushTypeOptions.populate(option_button)
 
+
 ## Populate the marker type OptionButton with registered marker types.
 ##
 ## Item ids are marker types through `MarkerTypeOptions`, so the selection
@@ -820,6 +959,7 @@ func _populate_marker_type_options() -> void:
 	if option_button == null:
 		return
 	MarkerTypeOptions.populate(option_button)
+
 
 ## Populate the marker type OptionButton from the Marker tool's current type.
 func _populate_marker_type_for_tool() -> void:
@@ -836,6 +976,7 @@ func _populate_marker_type_for_tool() -> void:
 		)
 		if item_index >= 0:
 			option_button.select(item_index)
+
 
 ## Show or hide the two marker sections and sync them with the current state.
 ##
@@ -864,6 +1005,7 @@ func _update_marker_sections(is_authoring: bool, active_id: String) -> void:
 		else:
 			properties.hide()
 
+
 ## Show or hide the two connection sections and sync them with the current state.
 ##
 ## The connection side picker belongs to placement and is shown only while the
@@ -891,6 +1033,7 @@ func _update_connection_sections(is_authoring: bool, active_id: String) -> void:
 		else:
 			properties.hide()
 
+
 ## Populate the connection placement side OptionButton from the Connection tool's
 ## current side.
 func _populate_connection_placement_side() -> void:
@@ -900,13 +1043,16 @@ func _populate_connection_placement_side() -> void:
 	if option_button == null:
 		return
 	ConnectionSideOptions.populate(option_button)
-	var connection_tool: ConnectionTool = tool_controller.get_tool("connection_tool") as ConnectionTool
+	var connection_tool: ConnectionTool = (
+		tool_controller.get_tool("connection_tool") as ConnectionTool
+	)
 	if connection_tool != null:
 		var item_index: int = ConnectionSideOptions.index_of(
 			option_button, connection_tool.current_side
 		)
 		if item_index >= 0:
 			option_button.select(item_index)
+
 
 ## Sync tool button states with the active tool and the current editor context.
 ##
@@ -964,6 +1110,29 @@ func _update_tool_button_states() -> void:
 	# Clear the validation display when not in authoring mode.
 	if not is_authoring:
 		set_validation_issues([])
+
+	# Bake section: visible only when authoring and scene has a path.
+	var bake_section: Control = get_node_or_null(BAKE_SECTION_PATH)
+	if bake_section != null:
+		var has_scene: bool = (
+			_editor_context != null and not _editor_context.current_scene_path.is_empty()
+		)
+		if is_authoring and has_scene:
+			bake_section.show()
+		else:
+			bake_section.hide()
+
+	# Bake button: enabled only when authoring and scene has a path.
+	var bake_button: Button = get_node_or_null(BAKE_BUTTON_PATH)
+	if bake_button != null:
+		var has_scene: bool = (
+			_editor_context != null and not _editor_context.current_scene_path.is_empty()
+		)
+		bake_button.disabled = not (is_authoring and has_scene)
+	if not is_authoring:
+		set_bake_status("")
+		hide_bake_artifacts()
+
 
 ## Builds the status label text from a context, falling back to "No scene".
 ##

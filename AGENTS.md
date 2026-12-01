@@ -99,6 +99,48 @@ Avoid hidden global state and implicit communication when a direct dependency or
 
 ---
 
+## Codebase Index
+
+The project uses `open-codebase-index` with Ollama
+and `nomic-embed-text` for local codebase indexing.
+
+The index provides semantic search, symbol lookup,
+architectural context, dependency analysis, and
+code relationship exploration.
+
+### General Rules
+
+- Use the codebase index when exploring unfamiliar
+  subsystems or investigating architectural relationships.
+- Prefer indexed search when a task requires understanding
+  interactions between multiple components.
+- Use direct source navigation for simple, localized tasks.
+
+### Usage Guidelines
+
+- Use `codebase_context` to understand how a feature
+  or subsystem works.
+- Use `architecture_context` to investigate module
+  boundaries, responsibilities, and dependencies.
+- Use `implementation_lookup` to locate symbol definitions.
+- Use `call_graph` and `call_graph_path` to investigate
+  execution flow and dependencies.
+- Use `find_similar` to discover existing implementation
+  patterns before introducing new abstractions.
+- Use `pr_impact` to evaluate the potential impact
+  of significant changes.
+
+### Important Constraints
+
+- Index results are navigation aids, not authoritative
+  source code.
+- Always inspect actual source files before modifying them.
+- Do not assume the index captures all dynamic Godot
+  relationships, signal connections, or runtime behavior.
+- Do not replace tests with index-based dependency analysis.
+- Avoid broad index queries for trivial tasks where
+  direct source navigation is sufficient.
+
 ## 4. Godot / GDScript
 
 The project uses Godot 4 and GDScript.

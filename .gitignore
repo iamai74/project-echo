@@ -73,3 +73,5 @@ __pycache__/
 debug/baked/
 debug/generated/
 
+.opencode
+package-lock.json
