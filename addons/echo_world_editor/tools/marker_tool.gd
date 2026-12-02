@@ -15,7 +15,7 @@ extends Tool
 
 ## Concrete marker brush script.
 const MARKER_BRUSH_SCRIPT: Script = preload(
-	"res://scripts/world/authoring/brushes/marker_brushes/marker_brush.gd"
+	"res://addons/echo_world_editor/brushes/marker_brush.gd"
 )
 
 ## Marker type to create on the next click.

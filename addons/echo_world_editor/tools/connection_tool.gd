@@ -15,7 +15,7 @@ extends Tool
 
 ## Concrete connection point brush script.
 const CONNECTION_POINT_BRUSH_SCRIPT: Script = preload(
-	"res://scripts/world/authoring/brushes/connection_brushes/connection_point_brush.gd"
+	"res://addons/echo_world_editor/brushes/connection_point_brush.gd"
 )
 
 ## Side to assign on the next placement.

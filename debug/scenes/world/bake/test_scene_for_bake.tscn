@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://dy12s51x65vtv"]
 
-[ext_resource type="Script" uid="uid://cawt5a8502c3y" path="res://scripts/world/authoring/brushes/spatial_brushes/background_brush.gd" id="1_kb27y"]
-[ext_resource type="Script" uid="uid://ds51r7cktiocy" path="res://scripts/world/authoring/brushes/spatial_brushes/platform_brush.gd" id="2_kxyrs"]
-[ext_resource type="Script" uid="uid://c5vpthsrogvnj" path="res://scripts/world/authoring/brushes/spatial_brushes/wall_brush.gd" id="3_m3g5o"]
+[ext_resource type="Script" uid="uid://cawt5a8502c3y" path="res://addons/echo_world_editor/brushes/background_brush.gd" id="1_kb27y"]
+[ext_resource type="Script" uid="uid://ds51r7cktiocy" path="res://addons/echo_world_editor/brushes/platform_brush.gd" id="2_kxyrs"]
+[ext_resource type="Script" uid="uid://c5vpthsrogvnj" path="res://addons/echo_world_editor/brushes/wall_brush.gd" id="3_m3g5o"]
 
 [node name="TestSceneForBake" type="Node2D" unique_id=448613578]
 

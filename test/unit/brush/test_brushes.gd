@@ -307,6 +307,25 @@ func test_get_grid_size_returns_size() -> void:
 	assert_vector(brush.get_grid_size()).is_equal(Vector2i(5, 3))
 
 
+func test_conversions_accept_an_explicit_tile_size() -> void:
+	var brush = auto_free(SemanticBrush.new())
+	brush.position = Vector2(48, 32)
+	brush.size = Vector2i(2, 3)
+
+	assert_vector(brush.get_grid_position(16)).is_equal(Vector2i(3, 2))
+	var grid_rect = brush.get_grid_rect(16)
+	assert_vector(grid_rect.position).is_equal(Vector2i(3, 2))
+	assert_vector(grid_rect.size).is_equal(Vector2i(2, 3))
+	assert_vector(brush.get_pixel_size(16)).is_equal(Vector2(32, 48))
+	assert_float(brush.get_pixel_rect(16).size.x).is_equal(32.0)
+	assert_bool(brush.is_grid_aligned(16)).is_true()
+
+	brush.tile_size = 16
+	assert_vector(brush.get_grid_position()).is_equal(Vector2i(3, 2))
+	assert_vector(brush.get_pixel_size()).is_equal(Vector2(32, 48))
+	assert_bool(brush.is_grid_aligned()).is_true()
+
+
 # ── SemanticBrush geometry ───────────────────────────────────────────
 
 
@@ -408,18 +427,9 @@ func test_semantic_brush_outline_color_disabled_takes_highest_priority() -> void
 
 
 # ── Outline width ────────────────────────────────────────────────────
-# get_outline_width records the intended contract (3.0 when selected, 2.0
-# otherwise) but is currently broken: `return selected if 3.0 else 2.0`
-# always yields `selected` because 3.0 is truthy, so the typed float return
-# coerces it to 1.0 (selected) or 0.0 (not selected). The assertion below
-# records that expectation and is skipped until the production fix lands,
-# keeping the suite green. See the skip reason for the full cause.
 
 
-func test_semantic_brush_outline_width_intended(
-	_do_skip := true,
-	_skip_reason := "Known bug in SemanticBrush.get_outline_width (scripts/world/authoring/brushes/semantic_brush.gd): 'return selected if 3.0 else 2.0' always yields 'selected' because 3.0 is truthy, so the typed float return coerces it to 1.0 when selected and 0.0 otherwise; the intended contract is 3.0 when selected and 2.0 otherwise. Skipped until the production fix lands."
-) -> void:
+func test_semantic_brush_outline_width() -> void:
 	var brush = auto_free(SemanticBrush.new())
 	brush.selected = true
 	assert_float(brush.get_outline_width()).is_equal(3.0)

@@ -1,3 +1,14 @@
+## 2026-12-03
+
+- Implemented Stage S1 (generic foundation types) of the addon isolation plan:
+  - `SemanticBrush`, the built-in brushes (`SpatialBrush`, `PlatformBrush`, `WallBrush`, `BackgroundBrush`, `MarkerBrush`, `ConnectionPointBrush`, `VolumeBrush`), `RoomAuthoring`, `BrushCollector`/`BrushCollection` and the generic semantic model now live under `addons/echo_world_editor/`; the host copies are removed and no host script path is preloaded
+  - `SemanticBrush` no longer reads `World.settings.tile_size`; grid conversions accept a tile size and drawing uses the brush's own `tile_size`
+  - brush labels no longer reference `ThemeDB`: they use an injected `label_font` or the viewport theme font and are skipped when no font is available
+  - fixed `get_outline_width()` (3.0 selected / 2.0 otherwise) and re-enabled its test; added coverage for explicit tile-size conversions
+  - restored the original `.uid` identity of the moved brush scripts and pointed the checked-in bake fixture and debug scene at the addon paths
+- Verified: headless project parse clean; full GdUnit4 suite 1243 cases green (0 errors, 0 failures, 23 skipped); `gdlint` clean for `addons/echo_world_editor/` and `test/unit/editor/`.
+- Updated `world_editor/architecture/Addon_Isolation_Implementation_Plan.md`, `world_editor/architecture/10-addon-isolation.md` and `world/semantic-tiles.md`.
+
 ## 2026-12-02
 
 - Implemented and verified the Echo World Editor Bake Integration milestone:

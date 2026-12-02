@@ -25,6 +25,20 @@ enum BrushType {
 		queue_redraw()
 @export var priority: int = 0
 
+## Tile size in pixels used for drawing and as the fallback for the grid
+## conversions. The editor framework or bake pipeline assigns the authoritative
+## value; callers that know the tile size should pass it to the conversion
+## helpers explicitly instead of relying on this fallback.
+var tile_size: int = 32
+
+## Font used to draw brush labels. When unset, the viewport root's theme font is
+## used, so the brush never reaches into a host project or a global singleton.
+## When no font can be resolved, labels are skipped.
+var label_font: Font = null:
+	set(value):
+		label_font = value
+		queue_redraw()
+
 var selected := false:
 	set(value):
 		selected = value
@@ -36,8 +50,7 @@ func get_brush_type() -> BrushType:
 	return BrushType.UNKNOWN
 
 
-func get_grid_position() -> Vector2i:
-	var tile_size := World.settings.tile_size
+func get_grid_position(tile_size: int = self.tile_size) -> Vector2i:
 	return Vector2i(int(position.x / tile_size), int(position.y / tile_size))
 
 
@@ -45,20 +58,20 @@ func get_grid_size() -> Vector2i:
 	return size
 
 
-func get_grid_rect() -> Rect2i:
-	return Rect2i(get_grid_position(), get_grid_size())
+func get_grid_rect(tile_size: int = self.tile_size) -> Rect2i:
+	return Rect2i(get_grid_position(tile_size), get_grid_size())
 
 
 func get_pixel_position() -> Vector2:
 	return position
 
 
-func get_pixel_size() -> Vector2:
-	return Vector2(size * World.settings.tile_size)
+func get_pixel_size(tile_size: int = self.tile_size) -> Vector2:
+	return Vector2(size.x * tile_size, size.y * tile_size)
 
 
-func get_pixel_rect() -> Rect2:
-	return Rect2(Vector2.ZERO, get_pixel_size())
+func get_pixel_rect(tile_size: int = self.tile_size) -> Rect2:
+	return Rect2(Vector2.ZERO, get_pixel_size(tile_size))
 
 
 func _notification(what: int) -> void:
@@ -67,16 +80,15 @@ func _notification(what: int) -> void:
 
 
 func _draw() -> void:
-	var rect := _get_rect()
+	var rect := _get_rect(tile_size)
 	_draw_fill(rect)
-	_draw_grid(rect)
+	_draw_grid(rect, tile_size)
 	_draw_outline(rect)
 	_draw_label(rect)
 
 
-func _get_rect() -> Rect2:
-	var tile_size := World.settings.tile_size
-	return Rect2(Vector2.ZERO, Vector2(size * tile_size))
+func _get_rect(tile_size: int = self.tile_size) -> Rect2:
+	return Rect2(Vector2.ZERO, Vector2(size.x * tile_size, size.y * tile_size))
 
 
 func _draw_fill(rect: Rect2) -> void:
@@ -86,8 +98,7 @@ func _draw_fill(rect: Rect2) -> void:
 	draw_rect(rect, color, true)
 
 
-func _draw_grid(rect: Rect2) -> void:
-	var tile_size := World.settings.tile_size
+func _draw_grid(rect: Rect2, tile_size: int = self.tile_size) -> void:
 	var color := get_grid_color()
 	for x in range(size.x + 1):
 		var px := x * tile_size
@@ -103,7 +114,7 @@ func _draw_outline(rect: Rect2) -> void:
 
 
 func _draw_label(rect: Rect2) -> void:
-	var font := ThemeDB.fallback_font
+	var font := _resolve_label_font()
 	if font == null:
 		return
 	var text := get_label()
@@ -113,8 +124,21 @@ func _draw_label(rect: Rect2) -> void:
 	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, get_label_color())
 
 
-func is_grid_aligned() -> bool:
-	var tile_size := World.settings.tile_size
+func _resolve_label_font() -> Font:
+	if label_font != null:
+		return label_font
+	if not is_inside_tree():
+		return null
+	var root_window := get_tree().root
+	if root_window == null:
+		return null
+	var theme_font := root_window.get_theme_font(&"font", &"Label")
+	if theme_font != null:
+		return theme_font
+	return root_window.get_theme_default_font()
+
+
+func is_grid_aligned(tile_size: int = self.tile_size) -> bool:
 	return int(position.x) % tile_size == 0 and int(position.y) % tile_size == 0
 
 
@@ -165,4 +189,4 @@ func get_selected_color() -> Color:
 
 
 func get_outline_width() -> float:
-	return selected if 3.0 else 2.0
+	return 3.0 if selected else 2.0

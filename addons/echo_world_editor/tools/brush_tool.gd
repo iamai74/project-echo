@@ -16,21 +16,15 @@ extends Tool
 ## mapping is explicit. It must be extended when Core gains a new brush type
 ## that the editor may create.
 const BRUSH_TYPE_MAP: Dictionary[SemanticBrush.BrushType, Script] = {
-	SemanticBrush.BrushType.PLATFORM: preload(
-		"res://scripts/world/authoring/brushes/spatial_brushes/platform_brush.gd"
-	),
-	SemanticBrush.BrushType.WALL: preload(
-		"res://scripts/world/authoring/brushes/spatial_brushes/wall_brush.gd"
-	),
-	SemanticBrush.BrushType.BACKGROUND: preload(
-		"res://scripts/world/authoring/brushes/spatial_brushes/background_brush.gd"
-	),
-	SemanticBrush.BrushType.MARKER: preload(
-		"res://scripts/world/authoring/brushes/marker_brushes/marker_brush.gd"
-	),
-	SemanticBrush.BrushType.CONNECTION_POINT: preload(
-		"res://scripts/world/authoring/brushes/connection_brushes/connection_point_brush.gd"
-	),
+	SemanticBrush.BrushType.PLATFORM:
+	preload("res://addons/echo_world_editor/brushes/platform_brush.gd"),
+	SemanticBrush.BrushType.WALL: preload("res://addons/echo_world_editor/brushes/wall_brush.gd"),
+	SemanticBrush.BrushType.BACKGROUND:
+	preload("res://addons/echo_world_editor/brushes/background_brush.gd"),
+	SemanticBrush.BrushType.MARKER:
+	preload("res://addons/echo_world_editor/brushes/marker_brush.gd"),
+	SemanticBrush.BrushType.CONNECTION_POINT:
+	preload("res://addons/echo_world_editor/brushes/connection_point_brush.gd"),
 }
 
 ## Brush type to create on the next click.

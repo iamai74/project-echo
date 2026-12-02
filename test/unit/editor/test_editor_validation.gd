@@ -7,22 +7,6 @@
 ## validation stay in the bake pipeline and are covered by the bake tests.
 extends GdUnitTestSuite
 
-const PlatformBrushScript: Script = preload(
-	"res://scripts/world/authoring/brushes/spatial_brushes/platform_brush.gd"
-)
-const WallBrushScript: Script = preload(
-	"res://scripts/world/authoring/brushes/spatial_brushes/wall_brush.gd"
-)
-const BackgroundBrushScript: Script = preload(
-	"res://scripts/world/authoring/brushes/spatial_brushes/background_brush.gd"
-)
-const MarkerBrushScript: Script = preload(
-	"res://scripts/world/authoring/brushes/marker_brushes/marker_brush.gd"
-)
-const ConnectionPointBrushScript: Script = preload(
-	"res://scripts/world/authoring/brushes/connection_brushes/connection_point_brush.gd"
-)
-
 
 var _validation: EditorValidation = null
 
@@ -389,20 +373,20 @@ func _create_room() -> RoomAuthoring:
 
 
 func _create_platform_brush() -> SemanticBrush:
-	return PlatformBrushScript.new()
+	return PlatformBrush.new()
 
 
 func _create_wall_brush() -> SemanticBrush:
-	return WallBrushScript.new()
+	return WallBrush.new()
 
 
 func _create_background_brush() -> SemanticBrush:
-	return BackgroundBrushScript.new()
+	return BackgroundBrush.new()
 
 
 func _create_marker_brush() -> SemanticBrush:
-	return MarkerBrushScript.new()
+	return MarkerBrush.new()
 
 
 func _create_connection_point_brush() -> ConnectionPointBrush:
-	return ConnectionPointBrushScript.new()
+	return ConnectionPointBrush.new()

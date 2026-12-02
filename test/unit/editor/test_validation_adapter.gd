@@ -6,15 +6,6 @@
 ## remain non-navigable, and that null or dead nodes are handled safely.
 extends GdUnitTestSuite
 
-const PlatformBrushScript: Script = preload(
-	"res://scripts/world/authoring/brushes/spatial_brushes/platform_brush.gd"
-)
-const MarkerBrushScript: Script = preload(
-	"res://scripts/world/authoring/brushes/marker_brushes/marker_brush.gd"
-)
-const ConnectionPointBrushScript: Script = preload(
-	"res://scripts/world/authoring/brushes/connection_brushes/connection_point_brush.gd"
-)
 
 var _adapter: ValidationAdapter = null
 
@@ -82,7 +73,7 @@ func test_multiple_issues_produce_matching_count() -> void:
 ## A BRUSH-prefixed issue matching a PlatformBrush grid position resolves to it.
 func test_brush_issue_resolves_to_platform_brush() -> void:
 	var root = auto_free(Node2D.new())
-	var brush = auto_free(PlatformBrushScript.new())
+	var brush = auto_free(PlatformBrush.new())
 	brush.position = Vector2(32.0, 64.0)  # grid (1, 2)
 	root.add_child(brush)
 
@@ -108,7 +99,7 @@ func test_brush_issue_resolves_to_platform_brush() -> void:
 ## A MARKER-prefixed issue resolves to a MarkerBrush at matching position.
 func test_marker_issue_resolves_to_marker_brush() -> void:
 	var root = auto_free(Node2D.new())
-	var brush = auto_free(MarkerBrushScript.new())
+	var brush = auto_free(MarkerBrush.new())
 	brush.position = Vector2(64.0, 32.0)  # grid (2, 1)
 	brush.content_id = &"slime"
 	root.add_child(brush)
@@ -133,7 +124,7 @@ func test_marker_issue_resolves_to_marker_brush() -> void:
 ## A CONNECTION-prefixed issue resolves to a ConnectionPointBrush.
 func test_connection_issue_resolves_to_connection_brush() -> void:
 	var root = auto_free(Node2D.new())
-	var brush: ConnectionPointBrush = auto_free(ConnectionPointBrushScript.new())
+	var brush: ConnectionPointBrush = auto_free(ConnectionPointBrush.new())
 	brush.position = Vector2(0.0, 0.0)  # grid (0, 0)
 	brush.side = ConnectionSide.Value.TOP
 	brush.size = Vector2i(2, 1)
@@ -163,7 +154,7 @@ func test_connection_issue_resolves_to_connection_brush() -> void:
 ## at that position.
 func test_platform_cell_issue_has_no_target() -> void:
 	var root = auto_free(Node2D.new())
-	var brush = auto_free(PlatformBrushScript.new())
+	var brush = auto_free(PlatformBrush.new())
 	brush.position = Vector2(32.0, 32.0)  # grid (1, 1)
 	root.add_child(brush)
 
@@ -188,7 +179,7 @@ func test_platform_cell_issue_has_no_target() -> void:
 ## spelling and the corrected "Duplicate" spelling.
 func test_duplicate_cell_prefix_has_no_target() -> void:
 	var root = auto_free(Node2D.new())
-	var brush = auto_free(PlatformBrushScript.new())
+	var brush = auto_free(PlatformBrush.new())
 	brush.position = Vector2(32.0, 32.0)  # grid (1, 1)
 	root.add_child(brush)
 
@@ -242,7 +233,7 @@ func test_overlap_cell_issue_has_no_target() -> void:
 ## non-navigable instead of selecting the unrelated brush.
 func test_marker_issue_does_not_fall_back_to_other_brush() -> void:
 	var root = auto_free(Node2D.new())
-	var brush = auto_free(PlatformBrushScript.new())
+	var brush = auto_free(PlatformBrush.new())
 	brush.position = Vector2(32.0, 32.0)  # grid (1, 1)
 	root.add_child(brush)
 
@@ -265,7 +256,7 @@ func test_marker_issue_does_not_fall_back_to_other_brush() -> void:
 ## An issue whose position does not match any brush gets null target.
 func test_unmatched_position_has_null_target() -> void:
 	var root = auto_free(Node2D.new())
-	var brush = auto_free(PlatformBrushScript.new())
+	var brush = auto_free(PlatformBrush.new())
 	brush.position = Vector2(32.0, 32.0)  # grid (1, 1)
 	root.add_child(brush)
 
@@ -292,7 +283,7 @@ func test_unmatched_position_has_null_target() -> void:
 ## non-navigable ValidationIssue for that position instead of resolving it.
 func test_dead_brush_dropped_on_readapt() -> void:
 	var root = auto_free(Node2D.new())
-	var brush: SemanticBrush = PlatformBrushScript.new()
+	var brush: SemanticBrush = PlatformBrush.new()
 	brush.position = Vector2(32.0, 64.0)  # grid (1, 2)
 	root.add_child(brush)
 
