@@ -13,11 +13,6 @@
 class_name ConnectionTool
 extends Tool
 
-## Concrete connection point brush script.
-const CONNECTION_POINT_BRUSH_SCRIPT: Script = preload(
-	"res://addons/echo_world_editor/brushes/connection_point_brush.gd"
-)
-
 ## Side to assign on the next placement.
 @export var current_side: ConnectionSide.Value = ConnectionSide.Value.TOP
 
@@ -82,7 +77,7 @@ func get_current_size() -> Vector2i:
 ## Return whether a connection point can be created.
 func can_create() -> bool:
 	return _context != null and _context.edited_scene_root != null \
-		and _context.editor_interface != null
+		and _context.editor_interface != null and get_connection_script() != null
 
 
 ## Store the context reference on activation, enable placement, and cache
@@ -184,6 +179,24 @@ func scene_changed() -> void:
 
 # --- Private helpers -----------------------------------------------------------
 
+## Return the concrete `Script` for the connection point brush.
+##
+## A registered `BrushDescriptor.brush_script` takes precedence, so a host can
+## replace the connection point brush. Without a registered script, the addon's
+## `ConnectionPointBrush` is used. Returns `null` when the registered script
+## cannot be instantiated.
+func get_connection_script() -> Script:
+	var descriptor: BrushDescriptor = BrushRegistry.get_registry().get_descriptor(
+		SemanticBrush.BrushType.CONNECTION_POINT
+	)
+	if descriptor != null and descriptor.brush_script != null:
+		if descriptor.brush_script.can_instantiate():
+			return descriptor.brush_script
+		push_warning("[ConnectionTool] Registered connection brush script is not instantiable.")
+		return null
+	return ConnectionPointBrush
+
+
 ## Create and register a connection point brush at the clicked position.
 func _handle_left_click() -> bool:
 	if _context == null or not _is_placing:
@@ -197,7 +210,12 @@ func _handle_left_click() -> bool:
 		return false
 	var world_position: Vector2 = mouse_world
 
-	var brush: ConnectionPointBrush = CONNECTION_POINT_BRUSH_SCRIPT.new()
+	var connection_script: Script = get_connection_script()
+	if connection_script == null:
+		push_warning("[ConnectionTool] No script mapping for connection point type.")
+		return true
+
+	var brush: ConnectionPointBrush = connection_script.new()
 	brush.position = _snap_position(world_position)
 	brush.side = current_side
 	brush.connection_id = current_connection_id
@@ -265,7 +283,7 @@ func _update_world_mouse_position() -> void:
 ## creating a temporary `ConnectionPointBrush` instance. Used on tool activation
 ## so that `draw_over_viewport()` does not instantiate nodes per frame.
 func _cache_connection_preview() -> void:
-	var brush: ConnectionPointBrush = CONNECTION_POINT_BRUSH_SCRIPT.new()
+	var brush: ConnectionPointBrush = ConnectionPointBrush.new()
 	_preview_fill_color = brush.get_fill_color()
 	_preview_outline_color = brush.get_outline_color()
 	brush.free()

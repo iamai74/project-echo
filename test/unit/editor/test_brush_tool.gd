@@ -141,6 +141,30 @@ func test_brush_type_map_unknown_returns_null() -> void:
 	assert_object(_brush_tool.get_brush_script(SemanticBrush.BrushType.UNKNOWN)).is_null()
 
 
+## A registered descriptor script takes precedence over the addon's built-in
+## brush, for both script resolution and the cached preview colour.
+func test_get_brush_script_prefers_registered_descriptor_script() -> void:
+	BrushRegistry.get_registry().register_brush_type(
+		SemanticBrush.BrushType.PLATFORM,
+		BrushDescriptor.new(
+			SemanticBrush.BrushType.PLATFORM,
+			"Custom Platform",
+			BrushRegistry.CATEGORY_SPATIAL,
+			BackgroundBrush,
+			"custom-platform"
+		)
+	)
+
+	var resolved: Script = _brush_tool.get_brush_script(SemanticBrush.BrushType.PLATFORM)
+	assert_bool(resolved == BackgroundBrush).is_true()
+
+	_brush_tool.set_brush_type(SemanticBrush.BrushType.PLATFORM)
+	var color: Color = _brush_tool.get_preview_fill_color()
+	# BackgroundBrush.get_fill_color() is gray: equal R/G/B components.
+	assert_float(color.r).is_equal(color.g)
+	assert_float(color.g).is_equal(color.b)
+
+
 # --- Grid snapping ---
 
 func test_snap_position_snaps_when_enabled() -> void:
@@ -323,7 +347,7 @@ func test_constraint_not_violated_for_marker_at_default_size() -> void:
 # --- Regression: MarkerBrush placement ---
 
 ## Stage 6 introduced MarkerBrush support. These tests confirm BrushTool
-## resolves and handles MarkerBrush correctly via BRUSH_TYPE_MAP.
+## resolves and handles MarkerBrush correctly through the descriptor mapping.
 
 func test_brush_type_map_marker_resolves_to_marker_brush_script() -> void:
 	var script: Script = _brush_tool.get_brush_script(SemanticBrush.BrushType.MARKER)
@@ -398,7 +422,7 @@ func test_marker_brush_fill_alpha_is_constant() -> void:
 # --- Regression: ConnectionPointBrush placement ---
 
 ## Stage 7 adds connection-point editing. These tests confirm BrushTool
-## still resolves and handles ConnectionPointBrush via BRUSH_TYPE_MAP.
+## still resolves and handles ConnectionPointBrush through the descriptor mapping.
 
 func test_brush_type_map_connection_point_resolves_to_connection_point_brush_script() -> void:
 	var script: Script = _brush_tool.get_brush_script(SemanticBrush.BrushType.CONNECTION_POINT)

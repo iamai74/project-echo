@@ -13,11 +13,6 @@
 class_name MarkerTool
 extends Tool
 
-## Concrete marker brush script.
-const MARKER_BRUSH_SCRIPT: Script = preload(
-	"res://addons/echo_world_editor/brushes/marker_brush.gd"
-)
-
 ## Marker type to create on the next click.
 @export var current_marker_type: MarkerType.Value = MarkerType.Value.ENEMY_SPAWN
 
@@ -70,6 +65,8 @@ func get_marker_type() -> MarkerType.Value:
 ## here instead of being written onto a new brush and reported at bake time.
 func can_create(type: MarkerType.Value) -> bool:
 	if type < 0 or type >= MarkerType.Value.values().size():
+		return false
+	if get_marker_script() == null:
 		return false
 	var descriptor: BrushDescriptor = BrushRegistry.get_registry().get_descriptor(
 		SemanticBrush.BrushType.MARKER
@@ -175,6 +172,24 @@ func scene_changed() -> void:
 
 # --- Private helpers -----------------------------------------------------------
 
+## Return the concrete `Script` for the marker brush.
+##
+## A registered `BrushDescriptor.brush_script` takes precedence, so a host can
+## replace the marker brush. Without a registered script, the addon's
+## `MarkerBrush` is used. Returns `null` when the registered script cannot be
+## instantiated.
+func get_marker_script() -> Script:
+	var descriptor: BrushDescriptor = BrushRegistry.get_registry().get_descriptor(
+		SemanticBrush.BrushType.MARKER
+	)
+	if descriptor != null and descriptor.brush_script != null:
+		if descriptor.brush_script.can_instantiate():
+			return descriptor.brush_script
+		push_warning("[MarkerTool] Registered marker brush script is not instantiable.")
+		return null
+	return MarkerBrush
+
+
 ## Create and register a marker brush at the clicked position.
 func _handle_left_click() -> bool:
 	if _context == null or not _is_placing:
@@ -195,7 +210,12 @@ func _handle_left_click() -> bool:
 		return false
 	var world_position: Vector2 = mouse_world
 
-	var marker: MarkerBrush = MARKER_BRUSH_SCRIPT.new()
+	var marker_script: Script = get_marker_script()
+	if marker_script == null:
+		push_warning("[MarkerTool] No script mapping for marker type %s." % [current_marker_type])
+		return true
+
+	var marker: MarkerBrush = marker_script.new()
 	marker.position = _snap_position(world_position)
 	marker.marker_type = current_marker_type
 	_register_marker_creation(marker)
@@ -260,7 +280,7 @@ func _update_world_mouse_position() -> void:
 ## type changes so that `draw_over_viewport()` does not instantiate nodes per
 ## frame.
 func _cache_marker_preview() -> void:
-	var marker: MarkerBrush = MARKER_BRUSH_SCRIPT.new()
+	var marker: MarkerBrush = MarkerBrush.new()
 	marker.marker_type = current_marker_type
 	_preview_fill_color = marker.get_fill_color()
 	_preview_outline_color = marker.get_outline_color()

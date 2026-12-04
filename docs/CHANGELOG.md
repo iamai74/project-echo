@@ -1,5 +1,12 @@
 ## 2026-12-04
 
+- Implemented Stage S4 (generic brushes + descriptor-driven tools) of the addon isolation plan:
+  - `BrushDescriptor` now carries an optional `brush_script: Script` and a stable `type_id: String`. The field is named `brush_script` because `script` is a native `RefCounted` member that GDScript cannot redefine
+  - `BrushTool`, `MarkerTool` and `ConnectionTool` no longer `preload()` host brush scripts; a registered `brush_script` takes precedence over the addon built-in brush, and a script that cannot be instantiated makes the type non-creatable
+  - review fixes: `BrushTool.get_brush_script()` now honours descriptor overrides for built-in types (previously it returned the built-in first, so a custom script registered on a built-in type was ignored); `get_brush_script()` was split to satisfy the 6-return lint limit; marker/connection script resolution now rejects non-instantiable scripts
+  - added `test/fixtures/brushes/` subclasses and coverage for descriptor script precedence in all three tools; cleaned the `gdlint` failures introduced by the new descriptor tests
+- Verified: headless project parse clean; full GdUnit4 suite 1264 cases green (0 errors, 0 failures, 23 skipped); `gdlint` clean for the changed addon files and editor tests.
+- Updated the addon isolation plan status and S4 API (including the `brush_script` name), `10-addon-isolation.md` and `Addon_Extension_Architecture.md`.
 - Implemented Stage S3 (generic validators + `ValidatorRegistry`) of the addon isolation plan:
   - `BakeValidator` and the seven generic validators (`AuthoringBrushValidator`, `MarkerPlacementValidator`, `ConnectionPointValidator`, `DuplicateCellValidator`, `SemanticOverlapValidator`, `SemanticCellValidator`, `TopologyValidator`) now live in `addons/echo_world_editor/validation/validators/`; the host copies under `scripts/world/bake/bake_validator/` are removed and no host script path is referenced
   - added `ValidatorRegistry`, an addon-owned static singleton that maps a name to a `BakeValidator`: `register`/`get_validator`/`get_all`/`init`/`get_registry`/`reset`, duplicate registration warns and keeps the last validator, invalid input logs an error, surrounding whitespace is trimmed. `get` is deliberately named `get_validator` because it cannot override `Object.get(StringName) -> Variant`

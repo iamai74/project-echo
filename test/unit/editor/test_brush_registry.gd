@@ -1,3 +1,4 @@
+# gdlint:ignore=max-public-methods
 ## BrushRegistry unit tests.
 ##
 ## The brush registry is a plain `RefCounted` with no editor-only dependencies,
@@ -9,6 +10,8 @@
 ## `init()` and drops the singleton afterwards so test order cannot affect the
 ## result.
 extends GdUnitTestSuite
+
+const CUSTOM_BRUSH_SCRIPT: Script = preload("res://addons/echo_world_editor/brushes/wall_brush.gd")
 
 
 func before_test() -> void:
@@ -190,6 +193,50 @@ func test_descriptor_defaults() -> void:
 	assert_str(descriptor.icon).is_equal("")
 	assert_bool(descriptor.can_create).is_true()
 	assert_array(descriptor.validators).is_empty()
+
+
+# --- Script and type_id fields ---
+
+## A descriptor created with only the required fields leaves `brush_script` null and
+## `type_id` empty.
+func test_descriptor_script_and_type_id_defaults() -> void:
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Wall Brush",
+		BrushRegistry.CATEGORY_SPATIAL
+	)
+
+	assert_object(descriptor.brush_script).is_null()
+	assert_str(descriptor.type_id).is_equal("")
+
+
+## `brush_script` and `type_id` can be passed through the constructor and read back.
+func test_descriptor_script_and_type_id_via_constructor() -> void:
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Wall Brush",
+		BrushRegistry.CATEGORY_SPATIAL,
+		CUSTOM_BRUSH_SCRIPT,
+		"custom-wall"
+	)
+
+	assert_object(descriptor.brush_script).is_not_null()
+	assert_str(descriptor.type_id).is_equal("custom-wall")
+
+
+## `brush_script` and `type_id` can be assigned after construction.
+func test_descriptor_script_and_type_id_assignable_after_construction() -> void:
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Wall Brush",
+		BrushRegistry.CATEGORY_SPATIAL
+	)
+
+	descriptor.brush_script = CUSTOM_BRUSH_SCRIPT
+	descriptor.type_id = "custom-wall"
+
+	assert_object(descriptor.brush_script).is_not_null()
+	assert_str(descriptor.type_id).is_equal("custom-wall")
 
 
 # --- Registration validation ---

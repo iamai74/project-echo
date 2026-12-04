@@ -10,24 +10,10 @@
 class_name BrushTool
 extends Tool
 
-## Concrete brush scripts keyed by brush type.
-##
-## GDScript cannot instantiate a class from an enum value at runtime, so the
-## mapping is explicit. It must be extended when Core gains a new brush type
-## that the editor may create.
-const BRUSH_TYPE_MAP: Dictionary[SemanticBrush.BrushType, Script] = {
-	SemanticBrush.BrushType.PLATFORM:
-	preload("res://addons/echo_world_editor/brushes/platform_brush.gd"),
-	SemanticBrush.BrushType.WALL: preload("res://addons/echo_world_editor/brushes/wall_brush.gd"),
-	SemanticBrush.BrushType.BACKGROUND:
-	preload("res://addons/echo_world_editor/brushes/background_brush.gd"),
-	SemanticBrush.BrushType.MARKER:
-	preload("res://addons/echo_world_editor/brushes/marker_brush.gd"),
-	SemanticBrush.BrushType.CONNECTION_POINT:
-	preload("res://addons/echo_world_editor/brushes/connection_point_brush.gd"),
-}
-
 ## Brush type to create on the next click.
+##
+## Built-in types resolve to addon `class_name` scripts at runtime (no
+## `preload()`); custom types resolve via `BrushDescriptor.brush_script`.
 var current_brush_type: SemanticBrush.BrushType = SemanticBrush.BrushType.PLATFORM
 
 ## Transient reference to the active tool context.
@@ -100,10 +86,10 @@ func set_brush_type(type: SemanticBrush.BrushType) -> void:
 ## Return whether a brush of the given type can be created.
 ##
 ## A type is creatable when the registry allows it and this tool knows the
-## concrete brush script. `UNKNOWN` and any future type without a mapping are
+## concrete brush script. `UNKNOWN` and any future type without a script are
 ## therefore rejected instead of failing later at placement time.
 func can_create(type: SemanticBrush.BrushType) -> bool:
-	if not BRUSH_TYPE_MAP.has(type):
+	if get_brush_script(type) == null:
 		return false
 	var descriptor: BrushDescriptor = BrushRegistry.get_registry().get_descriptor(type)
 	return descriptor != null and descriptor.can_create
@@ -282,6 +268,9 @@ func _snap_position(position: Vector2) -> Vector2:
 ## Return `true` when the preview size violates the brush type's inherent
 ## constraints (e.g., a MarkerBrush must be 1x1).
 ##
+## Built-in types only; custom types have no inherent constraint and always
+## return `false`.
+##
 ## Public for headless testing.
 func _is_constraint_violated() -> bool:
 	match current_brush_type:
@@ -327,11 +316,38 @@ func get_brush_type_name(type: SemanticBrush.BrushType) -> String:
 	return descriptor.display_name
 
 
-## Return the concrete `Script` for a brush type from the preload-based map.
+## Return the concrete `Script` for a brush type.
+##
+## A registered `BrushDescriptor.brush_script` takes precedence, so a host can
+## replace any type with a custom brush. Without a registered script, the
+## built-in types resolve via the addon's `class_name` map. Returns `null` when
+## the type has no script or the registered script cannot be instantiated.
 ##
 ## Public for headless testing: the mapping is the only part of placement that
 ## can be checked without an editor viewport.
 func get_brush_script(type: SemanticBrush.BrushType) -> Script:
-	if not BRUSH_TYPE_MAP.has(type):
+	var descriptor: BrushDescriptor = BrushRegistry.get_registry().get_descriptor(type)
+	if descriptor != null and descriptor.brush_script != null:
+		if descriptor.brush_script.can_instantiate():
+			return descriptor.brush_script
+		push_warning(
+			"[BrushTool] Registered brush script for type %s is not instantiable." % [type]
+		)
 		return null
-	return BRUSH_TYPE_MAP[type]
+	return _get_builtin_brush_script(type)
+
+
+## Return the addon's built-in brush script for a built-in type, or `null`.
+func _get_builtin_brush_script(type: SemanticBrush.BrushType) -> Script:
+	match type:
+		SemanticBrush.BrushType.PLATFORM:
+			return PlatformBrush
+		SemanticBrush.BrushType.WALL:
+			return WallBrush
+		SemanticBrush.BrushType.BACKGROUND:
+			return BackgroundBrush
+		SemanticBrush.BrushType.MARKER:
+			return MarkerBrush
+		SemanticBrush.BrushType.CONNECTION_POINT:
+			return ConnectionPointBrush
+	return null

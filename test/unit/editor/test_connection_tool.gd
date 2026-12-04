@@ -7,6 +7,10 @@
 ## `EditorInterface` and are verified manually, not headless.
 extends GdUnitTestSuite
 
+const CUSTOM_CONNECTION_BRUSH: Script = preload(
+	"res://test/fixtures/brushes/custom_connection_point_brush.gd"
+)
+
 
 var _connection_tool: ConnectionTool = null
 var _context: ToolContext = null
@@ -167,6 +171,25 @@ func test_snap_position_unchanged_without_context() -> void:
 
 	assert_float(result.x).is_equal(50.0)
 	assert_float(result.y).is_equal(30.0)
+
+
+# --- Descriptor-driven script ---
+
+func test_get_connection_script_uses_registered_descriptor_script() -> void:
+	BrushRegistry.get_registry().register_brush_type(
+		SemanticBrush.BrushType.CONNECTION_POINT,
+		BrushDescriptor.new(
+			SemanticBrush.BrushType.CONNECTION_POINT,
+			"Custom Connection",
+			BrushRegistry.CATEGORY_CONNECTION,
+			CUSTOM_CONNECTION_BRUSH,
+			"custom-connection"
+		)
+	)
+
+	assert_bool(
+		_connection_tool.get_connection_script() == CUSTOM_CONNECTION_BRUSH
+	).is_true()
 
 
 # --- Preview color caching ---

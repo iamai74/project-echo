@@ -7,6 +7,10 @@
 ## `EditorInterface` and are verified manually, not headless.
 extends GdUnitTestSuite
 
+const CUSTOM_MARKER_BRUSH: Script = preload(
+	"res://test/fixtures/brushes/custom_marker_brush.gd"
+)
+
 
 var _marker_tool: MarkerTool = null
 var _context: ToolContext = null
@@ -176,6 +180,24 @@ func test_snap_position_unchanged_without_context() -> void:
 
 	assert_float(result.x).is_equal(50.0)
 	assert_float(result.y).is_equal(30.0)
+
+
+# --- Descriptor-driven script ---
+
+func test_get_marker_script_uses_registered_descriptor_script() -> void:
+	BrushRegistry.get_registry().register_brush_type(
+		SemanticBrush.BrushType.MARKER,
+		BrushDescriptor.new(
+			SemanticBrush.BrushType.MARKER,
+			"Custom Marker",
+			BrushRegistry.CATEGORY_MARKER,
+			CUSTOM_MARKER_BRUSH,
+			"custom-marker"
+		)
+	)
+
+	assert_bool(_marker_tool.get_marker_script() == CUSTOM_MARKER_BRUSH).is_true()
+	assert_bool(_marker_tool.can_create(MarkerType.Value.ENEMY_SPAWN)).is_true()
 
 
 # --- Preview color caching ---
