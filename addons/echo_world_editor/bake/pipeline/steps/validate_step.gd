@@ -13,8 +13,16 @@ func get_display_name() -> String:
 
 
 func _init(validators: Array[BakeValidator] = []) -> void:
-	# Default validator list is addressed in S3/S5. Until the addon owns its
-	# own validators, the default is empty so callers must inject them.
+	if validators.is_empty():
+		validators = [
+			DuplicateCellValidator.new(),
+			SemanticOverlapValidator.new(),
+			TopologyValidator.new(),
+			SemanticCellValidator.new(),
+			AuthoringBrushValidator.new(),
+			MarkerPlacementValidator.new(),
+			ConnectionPointValidator.new()
+		]
 	_validators = validators
 
 

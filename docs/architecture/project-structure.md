@@ -2,7 +2,7 @@
 
 > **Status:** Stable
 >
-> **Last Updated:** 2026-11-06
+> **Last Updated:** 2026-12-04
 >
 > **Related:**
 > - [overview.md](overview.md)
@@ -212,24 +212,10 @@ scripts/
 │   ├── state.gd
 │   └── state_machine.gd
 │
-├── theme/
-│   ├── build_step/
-│   ├── debug/
-│   └── ...
-│
-└── world/
-    ├── authoring/
-    │   ├── brushes/
-    │   └── collection/
-    ├── bake/
-    │   ├── bake_processor/
-    │   ├── bake_step/
-    │   ├── bake_validator/
-    │   ├── post_bake_processor/
-    │   └── semantic_data/
+└── theme/
+    ├── build_step/
     ├── debug/
-    ├── semantic/
-    └── test/
+    └── ...
 ```
 
 Script folders follow the same responsibility split as the architecture:
@@ -237,8 +223,9 @@ Script folders follow the same responsibility split as the architecture:
 - `core/` — shared actor, component and input foundations;
 - `actors/` — concrete actor variants;
 - `state_machine/` — state implementations and state-machine infrastructure;
-- `world/` — authoring, semantic data, baking and runtime room construction;
 - `theme/` — theme build and application pipeline.
+
+World authoring and baking code is owned by the project-owned `addons/echo_world_editor/` addon (addon isolation stages S1–S3); `scripts/world/` no longer holds tracked source.
 
 ---
 

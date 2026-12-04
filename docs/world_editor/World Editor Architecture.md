@@ -84,6 +84,8 @@ Milestone 9, **Bake Integration**, is implemented:
 - Existing artifacts trigger an overwrite confirmation before baking; partial outputs after a failure are reported but never auto-deleted.
 - The orchestrator, result model and dock/plugin structure have headless GdUnit4 coverage. Live editor interaction (button click, overwrite dialog, opening the generated scene) still needs a human pass; see the Stage 9 verification record.
 
+Addon isolation stages S1–S3 are implemented: the generic semantic model, brushes, bake pipeline, builders and validators now live in `addons/echo_world_editor/`, and the addon owns `ValidatorRegistry` for host custom validators. `ValidateStep` defaults to the addon's seven generic validators. Host registration through the registries and the remaining editor-layer dependency inversion are planned in S4–S6; see `docs/world_editor/architecture/Addon_Isolation_Implementation_Plan.md`.
+
 The dock builds on Godot's `EditorDock` class, which is marked experimental in Godot 4.7 and may change in future engine versions.
 
 See `docs/world_editor/implementation/01_Plugin_Foundation_Verification.md`, `docs/world_editor/implementation/02_Editor_Configuration_Verification.md`, `docs/world_editor/verification/03_tool_system_verification.md`, `docs/world_editor/verification/04_brush_registry_verification.md` and `docs/world_editor/verification/05_brush_editing_verification.md` for the verification records. The marker and connection editing plans and their manual checks are in `docs/world_editor/implementation/06_marker_editing_plan.md` and `docs/world_editor/implementation/07_connection_editing_plan.md`. The validation UI plan and its verification record are in `docs/world_editor/implementation/08_validation_ui_plan.md` and `docs/world_editor/verification/08_validation_ui_verification.md`. The bake integration plan and its verification record are in `docs/world_editor/implementation/09_bake_integration_plan.md` and `docs/world_editor/verification/09_bake_integration_verification.md`.
@@ -321,6 +323,7 @@ The plugin calls existing Core entry points and presents their results.
 - The plugin may initiate validation or baking and display reports.
 - The plugin must not silently bypass fatal validation errors.
 - Bake output paths and overwrite behavior must follow existing project conventions.
+- The generic validators are addon-owned; host custom validators are registered by name through `ValidatorRegistry` (target wiring in S6) or injected into `ValidateStep`/`EditorValidation`.
 
 ## 11. Testing strategy
 

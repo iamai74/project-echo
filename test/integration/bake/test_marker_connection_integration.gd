@@ -39,18 +39,8 @@ func _make_steps() -> Array[BakeStep]:
 	registry.register(SemanticBrush.BrushType.WALL, WallBakeProcessor.new())
 	registry.register(SemanticBrush.BrushType.BACKGROUND, BackgroundBakeProcessor.new())
 
-	# ValidateStep has no addon-owned default validators until S3, so the host
-	# validators are injected explicitly to keep the integration contract covered.
-	var validators: Array[BakeValidator] = [
-		DuplicateCellValidator.new(),
-		SemanticOverlapValidator.new(),
-		TopologyValidator.new(),
-		SemanticCellValidator.new(),
-		AuthoringBrushValidator.new(),
-		MarkerPlacementValidator.new(),
-		ConnectionPointValidator.new(),
-	]
-
+	# `ValidateStep` defaults to the addon's generic validators; the integration
+	# contract runs the same set the default pipeline uses.
 	var theme_step := ApplyDefaultThemeStep.new()
 	theme_step.theme_applyer = _apply_host_theme
 
@@ -61,7 +51,7 @@ func _make_steps() -> Array[BakeStep]:
 		PostProcessStep.new(),
 		BakeMarkersStep.new(),
 		BakeConnectionsStep.new(),
-		ValidateStep.new(validators),
+		ValidateStep.new(),
 		BuildRuntimeRoomStep.new(),
 		theme_step,
 	]

@@ -1,3 +1,13 @@
+## 2026-12-04
+
+- Implemented Stage S3 (generic validators + `ValidatorRegistry`) of the addon isolation plan:
+  - `BakeValidator` and the seven generic validators (`AuthoringBrushValidator`, `MarkerPlacementValidator`, `ConnectionPointValidator`, `DuplicateCellValidator`, `SemanticOverlapValidator`, `SemanticCellValidator`, `TopologyValidator`) now live in `addons/echo_world_editor/validation/validators/`; the host copies under `scripts/world/bake/bake_validator/` are removed and no host script path is referenced
+  - added `ValidatorRegistry`, an addon-owned static singleton that maps a name to a `BakeValidator`: `register`/`get_validator`/`get_all`/`init`/`get_registry`/`reset`, duplicate registration warns and keeps the last validator, invalid input logs an error, surrounding whitespace is trimmed. `get` is deliberately named `get_validator` because it cannot override `Object.get(StringName) -> Variant`
+  - `ValidateStep` defaults to the seven addon validators again, so the default `BakePipeline` validates without host injection
+  - added `test/unit/editor/test_validator_registry.gd`; restored the default-list coverage in `test/unit/bake/test_validate_step.gd` and removed the temporary validator injection from `test/integration/bake/test_marker_connection_integration.gd`
+- Verified: full GdUnit4 suite 1258 cases green (0 errors, 0 failures, 23 skipped); `gdlint` clean for the changed files.
+- Updated the addon isolation plan status and S3 API, the extension architecture's validator registration signature, `architecture/project-structure.md`, `README.md` and `world_editor/World Editor Architecture.md`.
+
 ## 2026-12-03
 
 - Implemented Stage S1 (generic foundation types) of the addon isolation plan:

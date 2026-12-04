@@ -1,7 +1,6 @@
 ## ValidateStep unit tests.
 ## Covers: all validators run, errors accumulate in the report,
-## step metadata, the empty default validator list, and that the step does not
-## skip injected validators.
+## step metadata, the default validator list, and that the step does not skip validators.
 extends GdUnitTestSuite
 
 
@@ -19,12 +18,17 @@ func test_get_display_name_returns_string() -> void:
 
 # --- Validator access ---
 
-func test_get_validators_returns_empty_default() -> void:
-	# Default validator list is addressed in S3/S5. Until the addon owns its
-	# own validators, the default is empty.
+func test_get_validators_returns_the_default_validators() -> void:
 	var validators := ValidateStep.new().get_validators()
 
-	assert_array(validators).has_size(0)
+	assert_array(validators).has_size(7)
+	assert_object(validators[0]).is_instanceof(DuplicateCellValidator)
+	assert_object(validators[1]).is_instanceof(SemanticOverlapValidator)
+	assert_object(validators[2]).is_instanceof(TopologyValidator)
+	assert_object(validators[3]).is_instanceof(SemanticCellValidator)
+	assert_object(validators[4]).is_instanceof(AuthoringBrushValidator)
+	assert_object(validators[5]).is_instanceof(MarkerPlacementValidator)
+	assert_object(validators[6]).is_instanceof(ConnectionPointValidator)
 
 
 # --- Validators run ---
@@ -52,10 +56,7 @@ func test_run_invokes_all_validators() -> void:
 func test_run_adds_issues_when_validators_find_problems() -> void:
 	var context = _make_context_with_duplicate_platform_cells()
 
-	# Default validators are empty (addressed in S3/S5). Inject a validator
-	# explicitly to prove the step delegates to its validators.
-	var validators: Array[BakeValidator] = [DuplicateCellValidator.new()]
-	var step := ValidateStep.new(validators)
+	var step := ValidateStep.new()
 	var result = step.run(context)
 
 	# After validation, the report should contain duplicate-cell issues.
