@@ -15,9 +15,17 @@ func _ready() -> void:
 	# directory.
 	for step in pipeline._steps:
 		if step is SaveRoomDataStep:
-			step.output_root = SaveRoomDataStep.DEBUG_OUTPUT_ROOT
+			step.output_root = "res://debug/" + SaveRoomDataStep.ROOMS_SUFFIX
+		elif step is ApplyDefaultThemeStep:
+			step.theme_applyer = _apply_theme
 	context = pipeline.run(context)
 	_print_result(context)
+
+
+func _apply_theme(room: Node, theme_path: String, room_data: RoomData) -> void:
+	var theme := load(theme_path) as ThemeInfo
+	if theme != null:
+		ThemeApplyer.new().apply(room, theme, room_data)
 
 
 func _print_result(context: RoomBakeContext) -> void:

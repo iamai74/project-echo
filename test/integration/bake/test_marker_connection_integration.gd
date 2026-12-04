@@ -24,11 +24,35 @@ func after_test() -> void:
 
 # ── Pipeline and room helpers ───────────────────────────────────────
 
+
+## Host theme application hook injected into the addon theme step. The addon
+## cannot reference `ThemeApplyer`, so the host supplies the callback.
+func _apply_host_theme(room: Node, theme_path: String, room_data: RoomData) -> void:
+	var theme := load(theme_path) as ThemeInfo
+	if theme != null:
+		ThemeApplyer.new().apply(room, theme, room_data)
+
+
 func _make_steps() -> Array[BakeStep]:
 	var registry := BakeProcessorRegistry.new()
 	registry.register(SemanticBrush.BrushType.PLATFORM, PlatformBakeProcessor.new())
 	registry.register(SemanticBrush.BrushType.WALL, WallBakeProcessor.new())
 	registry.register(SemanticBrush.BrushType.BACKGROUND, BackgroundBakeProcessor.new())
+
+	# ValidateStep has no addon-owned default validators until S3, so the host
+	# validators are injected explicitly to keep the integration contract covered.
+	var validators: Array[BakeValidator] = [
+		DuplicateCellValidator.new(),
+		SemanticOverlapValidator.new(),
+		TopologyValidator.new(),
+		SemanticCellValidator.new(),
+		AuthoringBrushValidator.new(),
+		MarkerPlacementValidator.new(),
+		ConnectionPointValidator.new(),
+	]
+
+	var theme_step := ApplyDefaultThemeStep.new()
+	theme_step.theme_applyer = _apply_host_theme
 
 	var steps: Array[BakeStep] = [
 		CollectBrushesStep.new(BrushCollector.new()),
@@ -37,9 +61,9 @@ func _make_steps() -> Array[BakeStep]:
 		PostProcessStep.new(),
 		BakeMarkersStep.new(),
 		BakeConnectionsStep.new(),
-		ValidateStep.new(),
+		ValidateStep.new(validators),
 		BuildRuntimeRoomStep.new(),
-		ApplyDefaultThemeStep.new(),
+		theme_step,
 	]
 	return steps
 

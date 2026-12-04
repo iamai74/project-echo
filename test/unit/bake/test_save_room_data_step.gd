@@ -32,7 +32,6 @@ func _make_context_with_data() -> RoomBakeContext:
 func test_save_room_data_step_defaults_output_root_to_production_path() -> void:
 	var step := SaveRoomDataStep.new()
 	assert_str(step.output_root).is_equal("res://scenes/rooms")
-	assert_str(step.output_root).is_equal(SaveRoomDataStep.DEFAULT_OUTPUT_ROOT)
 
 
 # ── Error path: null runtime data ─────────────────────────────────
@@ -79,7 +78,7 @@ func test_save_room_data_step_derives_room_dir_from_scene_path() -> void:
 	)
 
 	# The debug bake routes saves here, so the derived path must follow it.
-	step.output_root = SaveRoomDataStep.DEBUG_OUTPUT_ROOT
+	step.output_root = "res://debug/scenes/rooms"
 	assert_str(step._get_room_dir(room)).is_equal(
 		"res://debug/scenes/rooms/test_room_scene"
 	)

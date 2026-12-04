@@ -192,6 +192,39 @@ func test_apply_default_theme_step_fatal_when_data_null() -> void:
 	assert_bool(context.report.is_has_fatal()).is_true()
 
 
+func test_apply_default_theme_step_calls_injected_applyer() -> void:
+	var step = ApplyDefaultThemeStep.new()
+	step.default_theme_path = "res://test/theme.tres"
+	var context = _make_empty_context()
+	context.runtime_room = auto_free(Node2D.new())
+	context.runtime_room_data = auto_free(RoomData.new())
+
+	var received: Dictionary = {}
+	step.theme_applyer = func(room: Node, theme_path: String, room_data: RoomData) -> void:
+		received["room"] = room
+		received["theme_path"] = theme_path
+		received["room_data"] = room_data
+
+	step.run(context)
+
+	assert_object(received["room"]).is_equal(context.runtime_room)
+	assert_str(received["theme_path"]).is_equal("res://test/theme.tres")
+	assert_object(received["room_data"]).is_equal(context.runtime_room_data)
+	assert_bool(context.report.is_has_issues()).is_false()
+
+
+func test_apply_default_theme_step_warns_without_applyer() -> void:
+	var step = ApplyDefaultThemeStep.new()
+	var context = _make_empty_context()
+	context.runtime_room = auto_free(Node2D.new())
+	context.runtime_room_data = auto_free(RoomData.new())
+
+	step.run(context)
+
+	assert_bool(context.report.is_has_fatal()).is_false()
+	assert_bool(context.report.is_has_issues()).is_true()
+
+
 # ── Helpers ───────────────────────────────────────────────────────
 
 func _make_empty_context() -> RoomBakeContext:

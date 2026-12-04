@@ -85,7 +85,7 @@ func check_corners_for_single(neighbors: Dictionary[NeighborType, bool]) -> Cell
 			break
 	if full_single:
 		return CellCorner.Value.ALL
-	
+
 	if !neighbors[NeighborType.TOP]:
 		if !neighbors[NeighborType.LEFT]:
 			if !neighbors[NeighborType.BOTTOM]:
