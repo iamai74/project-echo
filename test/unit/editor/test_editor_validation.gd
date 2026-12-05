@@ -1,10 +1,11 @@
 # gdlint:ignore=max-public-methods
 ## EditorValidation unit tests.
 ##
-## Verifies that the validation wrapper correctly invokes the Core
-## `AuthoringBrushValidator` and `MarkerPlacementValidator` and returns the
-## expected issues for different brush configurations. Topology and connection
-## validation stay in the bake pipeline and are covered by the bake tests.
+## Verifies that the validation wrapper correctly invokes the addon
+## `AuthoringBrushValidator`, `MarkerPlacementValidator` and
+## `ConnectionPointValidator` and returns the expected issues for different
+## brush configurations. Topology and full bake validation stay in the bake
+## pipeline and are covered by the bake tests.
 extends GdUnitTestSuite
 
 
@@ -31,6 +32,40 @@ func test_null_root_returns_no_issues() -> void:
 	var issues: Array[BakeIssue] = _validation.validate_scene(null)
 
 	assert_int(issues.size()).is_equal(0)
+
+
+# --- Injected validators ---
+
+## A non-empty validator array replaces the built-in set instead of extending
+## it: a marker with no content_id is only reported by MarkerPlacementValidator,
+## so injecting only AuthoringBrushValidator leaves it unreported.
+func test_injected_validators_replace_builtin_set() -> void:
+	var root = auto_free(_create_room())
+	var marker = auto_free(_create_marker_brush())
+	marker.position = Vector2(32.0, 32.0)
+	root.add_child(marker)
+
+	var validators: Array[BakeValidator] = [AuthoringBrushValidator.new()]
+	var validation := EditorValidation.new(validators)
+	var issues: Array[BakeIssue] = validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(0)
+
+
+## An injected validator still runs: a misaligned brush is reported by the
+## injected AuthoringBrushValidator.
+func test_injected_validator_runs() -> void:
+	var root = auto_free(Node2D.new())
+	var brush = auto_free(_create_platform_brush())
+	brush.position = Vector2(10.0, 10.0)
+	root.add_child(brush)
+
+	var validators: Array[BakeValidator] = [AuthoringBrushValidator.new()]
+	var validation := EditorValidation.new(validators)
+	var issues: Array[BakeIssue] = validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	assert_bool(issues[0].message.find("grid") >= 0).is_true()
 
 
 # --- Valid brushes ---

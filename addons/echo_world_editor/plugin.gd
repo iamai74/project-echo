@@ -46,7 +46,7 @@ func _enter_tree() -> void:
 	BrushRegistryScript.init()
 
 	context = EditorContext.new()
-	config = EditorConfig.new(World.settings)
+	config = EditorConfig.new(World.settings.tile_size)
 
 	tool_controller = ToolController.new()
 	var tool_context := ToolContext.new(context, config, get_editor_interface())

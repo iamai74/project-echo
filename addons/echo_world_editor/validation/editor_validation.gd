@@ -1,21 +1,40 @@
 ## Lightweight validation wrapper for the authoring editor.
 ##
-## Runs the Core `AuthoringBrushValidator`, `MarkerPlacementValidator` and
+## Runs the addon `AuthoringBrushValidator`, `MarkerPlacementValidator` and
 ## `ConnectionPointValidator` on the current scene and reports the issues, so
 ## the dock can show them while the author designs a room. Full bake
 ## validation stays in the bake pipeline.
 ##
-## The semantic data the validators read is produced by the Core bake steps
-## themselves (`BakeMarkersStep`, `WallBakeProcessor`, `BakeConnectionsStep`) on a throwaway context,
-## so the editor never re-implements bake logic and sees the same data the
-## pipeline would.
+## The semantic data the validators read is produced by the addon bake steps
+## themselves (`BakeMarkersStep`, `BakeSemanticLayerStep`,
+## `BakeConnectionsStep`) on a throwaway context, so the editor never
+## re-implements bake logic and sees the same data the pipeline would.
 ##
 ## Brush-type-specific rules (for example a marker that must stay 1x1) belong to
-## `SemanticBrush.is_valid_brush()` in Core. This wrapper only turns a failed
+## `SemanticBrush.is_valid_brush()` in the addon. This wrapper only turns a failed
 ## `is_valid_brush()` into a report issue; it never re-implements the rule.
 @tool
 class_name EditorValidation
 extends RefCounted
+
+
+var _validators: Array[BakeValidator]
+
+
+## Build the wrapper.
+##
+## When `validators` is empty, the addon built-in validator set is used
+## (`AuthoringBrushValidator`, `MarkerPlacementValidator`,
+## `ConnectionPointValidator`). Pass a non-empty array to inject host validators.
+func _init(validators: Array[BakeValidator] = []) -> void:
+	if validators.is_empty():
+		_validators = [
+			AuthoringBrushValidator.new(),
+			MarkerPlacementValidator.new(),
+			ConnectionPointValidator.new(),
+		]
+	else:
+		_validators = validators
 
 
 ## Validate every brush under `root` and return the resulting issues.
@@ -38,25 +57,34 @@ func validate_scene(root: Node) -> Array[BakeIssue]:
 	context.room_bounds = _get_room_bounds(root)
 
 	BakeMarkersStep.new().run(context)
-	WallBakeProcessor.new().execute(
-		collection.get_brushes(SemanticBrush.BrushType.WALL), context.semantic_data
-	)
+	BakeSemanticLayerStep.new(_create_registry()).run(context)
 	BakeConnectionsStep.new().run(context)
 
-	AuthoringBrushValidator.new().validate(context)
-	MarkerPlacementValidator.new().validate(context)
-	ConnectionPointValidator.new().validate(context)
+	for validator in _validators:
+		validator.validate(context)
 	_report_invalid_brushes(all_brushes, context)
 
 	return _flatten_issues(context.report)
 
 
-## Report brushes whose Core `is_valid_brush()` check fails.
+## Resolve the addon processor registry.
+##
+## Only the wall processor is registered. This preserves the editor wrapper's
+## previous behavior: it baked wall cells only, while the bake pipeline bakes
+## the full processor set. Register another processor here only if the pre-bake
+## editor checks are meant to produce different results.
+func _create_registry() -> BakeProcessorRegistry:
+	var registry: BakeProcessorRegistry = BakeProcessorRegistry.new()
+	registry.register(SemanticBrush.BrushType.WALL, WallBakeProcessor.new())
+	return registry
+
+
+## Report brushes whose addon `is_valid_brush()` check fails.
 ##
 ## `AuthoringBrushValidator` already reports grid misalignment,
 ## `MarkerPlacementValidator` already reports a marker that is not 1x1 and
 ## `ConnectionPointValidator` already reports connection point orientation.
-## This pass reports the remaining brush-specific failures that Core exposes
+## This pass reports the remaining brush-specific failures that the addon exposes
 ## through `is_valid_brush()` but does not report on its own, without
 ## double-reporting the covered rules.
 func _report_invalid_brushes(

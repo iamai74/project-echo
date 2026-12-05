@@ -1,10 +1,9 @@
 ## EditorConfig unit tests.
 ##
 ## EditorConfig is the single configuration access point for the Echo World
-## Editor addon: it exposes the authoritative world cell size from the
-## WorldSettings instance the plugin injects, and wraps Godot's editor-only
-## EditorSettings for three user-local preferences (show_grid, snap_enabled,
-## show_preview).
+## Editor addon: it exposes the authoritative world cell size injected by the
+## plugin as an integer, and wraps Godot's editor-only EditorSettings for three
+## user-local preferences (show_grid, snap_enabled, show_preview).
 ##
 ## Outside a running editor (the headless GdUnit4 runtime, where
 ## Engine.is_editor_hint() is false) the preferences are stored in an in-memory
@@ -58,37 +57,33 @@ func test_config_instantiates_as_refcounted() -> void:
 	assert_bool(config is RefCounted).is_true()
 
 
-## get_cell_size() reads the WorldSettings instance the plugin injects, not a
-## global or a second editor-local setting.
-func test_get_cell_size_reads_injected_world_settings() -> void:
-	var settings = auto_free(WorldSettings.new())
-	settings.tile_size = 16
-	var config = auto_free(EditorConfig.new(settings))
+## get_cell_size() reads the cell size the plugin injects, not a global or a
+## second editor-local setting.
+func test_get_cell_size_reads_injected_cell_size() -> void:
+	var config = auto_free(EditorConfig.new(16))
 
 	assert_int(config.get_cell_size()).is_equal(16)
 
 
-## The plugin injects World.settings, the single authoritative source.
+## The plugin injects World.settings.tile_size, the single authoritative value.
 func test_get_cell_size_matches_world_tile_size() -> void:
-	var config = auto_free(EditorConfig.new(World.settings))
+	var config = auto_free(EditorConfig.new(World.settings.tile_size))
 
 	assert_int(config.get_cell_size()).is_equal(World.settings.tile_size)
 
 
-## With no WorldSettings injected, get_cell_size() falls back to the
-## WorldSettings default instead of a hardcoded literal.
-func test_get_cell_size_falls_back_to_world_settings_default() -> void:
-	var default_settings = auto_free(WorldSettings.new())
+## With no cell size injected, get_cell_size() falls back to the default.
+func test_get_cell_size_falls_back_to_default() -> void:
 	var config = auto_free(EditorConfig.new())
 
-	assert_int(config.get_cell_size()).is_equal(default_settings.tile_size)
+	assert_int(config.get_cell_size()).is_equal(32)
 
 
 # --- Editor preferences ----------------------------------------------
 
 ## When no preference value is saved, each getter returns its `true` default.
 func test_default_getters_return_true() -> void:
-	var config = auto_free(EditorConfig.new(World.settings))
+	var config = auto_free(EditorConfig.new(World.settings.tile_size))
 
 	assert_bool(config.is_grid_visible()).is_true()
 	assert_bool(config.is_snap_enabled()).is_true()
@@ -97,7 +92,7 @@ func test_default_getters_return_true() -> void:
 
 ## A wrong-typed stored value falls back to the default instead of throwing.
 func test_invalid_type_falls_back_to_default() -> void:
-	var config = auto_free(EditorConfig.new(World.settings))
+	var config = auto_free(EditorConfig.new(World.settings.tile_size))
 	if Engine.is_editor_hint():
 		var settings: EditorSettings = EditorInterface.get_editor_settings()
 		settings.set_setting(EditorConfig.SHOW_GRID_KEY, "not_a_bool")
@@ -109,7 +104,7 @@ func test_invalid_type_falls_back_to_default() -> void:
 
 ## Setting a preference persists: a subsequent getter returns the written value.
 func test_preference_round_trip_persists() -> void:
-	var config = auto_free(EditorConfig.new(World.settings))
+	var config = auto_free(EditorConfig.new(World.settings.tile_size))
 
 	config.set_grid_visible(false)
 	assert_bool(config.is_grid_visible()).is_false()

@@ -400,5 +400,5 @@ func test_placement_toggles_with_tool_activation() -> void:
 ## EditorConfig, but a null editor_interface.
 func _make_headless_context() -> ToolContext:
 	var editor_context = EditorContext.new()
-	var editor_config = EditorConfig.new(World.settings)
+	var editor_config = EditorConfig.new(World.settings.tile_size)
 	return ToolContext.new(editor_context, editor_config, null)

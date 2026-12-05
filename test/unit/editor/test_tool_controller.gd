@@ -95,7 +95,7 @@ var _tool_b: _ToolB = null
 func before_test() -> void:
 	_controller = ToolController.new()
 	var editor_context = EditorContext.new()
-	var editor_config = EditorConfig.new(World.settings)
+	var editor_config = EditorConfig.new(World.settings.tile_size)
 	var context = ToolContext.new(editor_context, editor_config, null)
 	_controller.set_context(context)
 	_tool_a = _ToolA.new()

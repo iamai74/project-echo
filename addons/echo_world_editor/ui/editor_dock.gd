@@ -627,7 +627,9 @@ func _center_2d_viewport(target_position: Vector2) -> void:
 
 ## Convert a grid position to the centre of its cell in world-space pixels.
 func _get_cell_center(grid_position: Vector2i) -> Vector2:
-	var tile_size: float = float(World.settings.tile_size)
+	var tile_size: float = float(
+		config.get_cell_size() if config != null else EditorConfig.DEFAULT_TILE_SIZE
+	)
 	return grid_position * tile_size + Vector2(tile_size / 2.0, tile_size / 2.0)
 
 

@@ -182,3 +182,25 @@ func test_bake_current_room_rejects_when_already_baking() -> void:
 	assert_str(result.message).is_equal("Bake already in progress")
 	# The guard does not reset an externally-set flag.
 	assert_bool(orchestrator.is_baking).is_true()
+
+
+# --- Injected pipeline ---
+
+func test_orchestrator_uses_injected_pipeline() -> void:
+	var room := _make_room()
+	var custom_pipeline := BakePipeline.new([BakeStep.new()])
+	var orchestrator = EditorBakeOrchestrator.new(null, custom_pipeline)
+	var report := BakeReport.new()
+
+	var result := orchestrator.bake_current_room(room, report)
+
+	assert_bool(result.success).is_true()
+	# The injected pipeline has no real steps, so no artifacts are written.
+	assert_bool(FileAccess.file_exists(result.room_data_path)).is_false()
+	assert_bool(FileAccess.file_exists(result.runtime_path)).is_false()
+
+
+func test_orchestrator_default_pipeline_is_used_when_none_provided() -> void:
+	var orchestrator = EditorBakeOrchestrator.new()
+
+	assert_object(orchestrator._pipeline).is_instanceof(BakePipeline)

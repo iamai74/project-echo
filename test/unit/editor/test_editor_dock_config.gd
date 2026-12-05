@@ -135,7 +135,7 @@ func test_set_config_syncs_button_states_from_config(
 	),
 ) -> void:
 	var dock = auto_free(EchoWorldEditorDock.new())
-	var config = auto_free(EditorConfig.new(World.settings))
+	var config = auto_free(EditorConfig.new(World.settings.tile_size))
 
 	dock.set_config(config)
 

@@ -1,10 +1,9 @@
-## Single configuration access point for the Echo World Editor addon.
+## Single configuration access point for the Echo editor addon.
 ##
 ## Wraps Godot's `EditorSettings` for the addon's user-local editor preferences
-## and exposes the authoritative world cell size from the `WorldSettings`
-## instance the plugin injects. Editor components receive one shared
-## `EditorConfig` instance instead of reaching for `EditorSettings` or
-## `World` on their own.
+## and exposes the authoritative world cell size injected by the plugin as an
+## integer. Editor components receive one shared `EditorConfig` instance instead
+## of reaching for `EditorSettings` on their own.
 @tool
 class_name EditorConfig
 extends RefCounted
@@ -14,24 +13,23 @@ const SHOW_GRID_KEY: String = PREFERENCES_PREFIX + "show_grid"
 const SNAP_ENABLED_KEY: String = PREFERENCES_PREFIX + "snap_enabled"
 const SHOW_PREVIEW_KEY: String = PREFERENCES_PREFIX + "show_preview"
 
-var _world_settings: WorldSettings = null
+## Cell size used when the host injects no value. Kept as a named constant so
+## fallback call sites do not repeat the literal.
+const DEFAULT_TILE_SIZE: int = 32
+
+var _tile_size: int = DEFAULT_TILE_SIZE
 
 ## Internal fallback storage for boolean preferences when `EditorSettings`
 ## is unavailable (headless or test runtimes). Keys map to their values.
 var _fallback_settings: Dictionary = {}
 
 
-func _init(world_settings: WorldSettings = null) -> void:
-	_world_settings = world_settings
+func _init(tile_size: int = DEFAULT_TILE_SIZE) -> void:
+	_tile_size = tile_size
 
 
 func get_cell_size() -> int:
-	if _world_settings == null:
-		push_warning(
-			"EditorConfig: WorldSettings unavailable; using the WorldSettings default cell size."
-		)
-		return WorldSettings.new().tile_size
-	return _world_settings.tile_size
+	return _tile_size
 
 
 func is_grid_visible() -> bool:

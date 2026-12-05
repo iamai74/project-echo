@@ -1,10 +1,10 @@
-## Maps Core `BakeIssue`s onto the authoring scene so the validation results
+## Maps addon `BakeIssue`s onto the authoring scene so the validation results
 ## panel can navigate to the source object of each issue.
 ##
 ## Editor-independent: no `EditorInterface` calls. Navigation target resolution
 ## reads only the scene tree (manual recursion, same pattern as
-## `BrushCollector`) and the `SemanticBrush.get_grid_position()` /
-## `get_brush_type()` accessors, which read `World.settings.tile_size`.
+## `BrushCollector`), the `SemanticBrush.get_grid_position()` accessor and the
+## brush's own `tile_size`.
 ##
 ## Matching is grid-position first, with the message's object-kind prefix as a
 ## secondary confidence hint. Spatial-layer cell issues (PLATFORM/WALL/BACKGROUND)

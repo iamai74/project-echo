@@ -1,7 +1,7 @@
 ## Plugin-side orchestrator for the Core Bake Pipeline.
 ##
 ## Owns a single bake operation: builds a `RoomBakeContext` from the currently
-## edited authoring room, runs the default `BakePipeline`, computes the
+## edited authoring room, runs the configured `BakePipeline`, computes the
 ## expected artifact paths from the room's scene file path, and returns a
 ## `BakeResult`. No editor API calls beyond storing the optional
 ## `EditorInterface` (open-scene is a later task). Headless-testable.
@@ -16,13 +16,15 @@ const ROOMS_SUFFIX := "scenes/rooms"
 var is_baking: bool = false
 
 var _editor_interface: EditorInterface = null
+var _pipeline: BakePipeline
 
 
-func _init(editor_interface: EditorInterface = null) -> void:
+func _init(editor_interface: EditorInterface = null, pipeline: BakePipeline = null) -> void:
 	_editor_interface = editor_interface
+	_pipeline = pipeline if pipeline != null else BakePipeline.new()
 
 
-## Build the context, run the default pipeline, and return the outcome.
+## Build the context, run the configured pipeline, and return the outcome.
 ##
 ## Sets `is_baking` for the duration of the run; always resets it on return.
 func bake_current_room(room: Node, report: BakeReport) -> BakeResult:
@@ -45,8 +47,7 @@ func bake_current_room(room: Node, report: BakeReport) -> BakeResult:
 	context.room = room
 	context.report = report
 
-	var pipeline := BakePipeline.new()
-	pipeline.run(context)
+	_pipeline.run(context)
 
 	# The pipeline packs the runtime room into the saved scene; the in-memory
 	# node is an intermediate artifact and must not outlive the bake.
