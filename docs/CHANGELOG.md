@@ -1,3 +1,13 @@
+## 2026-12-06
+
+- Implemented Stage S1 (boundary: remove addon → host dependencies) of the addon isolation plan:
+  - `plugin.gd` constructs `EditorConfig.new()` with the addon default instead of reading `World.settings.tile_size`, so the addon initializes in a clean project
+  - `EditorConfig` gained `set_cell_size()`; the host injects its tile size after construction, while non-positive values are ignored with a warning
+  - `ApplyDefaultThemeStep` no longer hardcodes `res://resources/themes/default/default_theme.tres`; `default_theme_path` defaults to `""` and the step warns and skips theme application when the path or the injected `theme_applyer` is unset
+  - review fixes: the host debug bake now sets `default_theme_path` explicitly (it previously relied on the removed addon constant), and `docs/world/bake-pipeline.md`, `docs/world/themes.md`, `docs/world/world-authoring.md` and `docs/architecture/resources-catalog.md` now describe the host-configured theme step
+- Verified: full GdUnit4 suite 1272 cases green (0 errors, 0 failures, 23 skipped); `gdlint` clean for the changed addon, debug and editor test files; grep of the addon for `World`, autoloads, `res://resources/`, `res://scripts/` and `res://scenes/` returns no matches. The overridable `SaveRoomDataStep.output_root` path convention remains as documented in the audit.
+- Updated `test/unit/bake/test_bake_steps.gd`, `test/unit/editor/test_editor_config.gd`, `test/unit/theme/test_theme_applyer.gd` and `test/integration/bake/test_marker_connection_integration.gd` for the new defaults.
+
 ## 2026-12-04
 
 - Implemented Stage S4 (generic brushes + descriptor-driven tools) of the addon isolation plan:

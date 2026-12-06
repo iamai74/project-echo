@@ -342,7 +342,7 @@ Maps baked room data to TileSet tiles.
 
 ### Runtime Owner
 
-- `ThemeApplyer`; loaded by `ApplyDefaultThemeStep` during bake.
+- `ThemeApplyer` (host code), invoked through the `theme_applyer` Callable that the host injects into `ApplyDefaultThemeStep` during bake.
 
 ### Contains
 

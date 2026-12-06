@@ -5,6 +5,7 @@
 extends GdUnitTestSuite
 
 const FIXTURE_PATH := "res://test/fixtures/theme_apply_fixture.tscn"
+const HOST_DEFAULT_THEME_PATH := "res://resources/themes/default/default_theme.tres"
 const INVALID_CELL := -1
 
 var applyer: ThemeApplyer
@@ -117,7 +118,7 @@ func test_apply_missing_tilemap_layer_pushes_error() -> void:
 func test_apply_places_background_platform_and_wall() -> void:
 	var room := _build_room()
 	var tiles := room.get_node("Semantic/Tiles") as TileMapLayer
-	var theme := load(ApplyDefaultThemeStep.DEFAULT_THEME_PATH) as ThemeInfo
+	var theme := load(HOST_DEFAULT_THEME_PATH) as ThemeInfo
 	var expected_tileset := load(str(theme.tileset)) as TileSet
 
 	var room_data := RoomData.new()
@@ -148,7 +149,7 @@ func test_apply_skips_cell_with_empty_pack() -> void:
 	var tiles := room.get_node("Semantic/Tiles") as TileMapLayer
 
 	var theme := ThemeInfo.new()
-	theme.tileset = (load(ApplyDefaultThemeStep.DEFAULT_THEME_PATH) as ThemeInfo).tileset
+	theme.tileset = (load(HOST_DEFAULT_THEME_PATH) as ThemeInfo).tileset
 	var pack := TilePack.new()
 	var full_ids: Array[TileId] = [
 		TileId.at_source(13, Vector2i(0, 0)),

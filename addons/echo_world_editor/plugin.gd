@@ -46,7 +46,10 @@ func _enter_tree() -> void:
 	BrushRegistryScript.init()
 
 	context = EditorContext.new()
-	config = EditorConfig.new(World.settings.tile_size)
+	# The addon must not read host settings. A host bootstrapper injects its tile
+	# size with `config.set_cell_size(...)`; without one the addon default (32)
+	# keeps the editor usable in a clean project.
+	config = EditorConfig.new()
 
 	tool_controller = ToolController.new()
 	var tool_context := ToolContext.new(context, config, get_editor_interface())

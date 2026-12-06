@@ -215,6 +215,7 @@ func test_apply_default_theme_step_calls_injected_applyer() -> void:
 
 func test_apply_default_theme_step_warns_without_applyer() -> void:
 	var step = ApplyDefaultThemeStep.new()
+	step.default_theme_path = "res://test/theme.tres"
 	var context = _make_empty_context()
 	context.runtime_room = auto_free(Node2D.new())
 	context.runtime_room_data = auto_free(RoomData.new())
@@ -223,6 +224,24 @@ func test_apply_default_theme_step_warns_without_applyer() -> void:
 
 	assert_bool(context.report.is_has_fatal()).is_false()
 	assert_bool(context.report.is_has_issues()).is_true()
+
+
+func test_apply_default_theme_step_default_path_is_empty() -> void:
+	var step = ApplyDefaultThemeStep.new()
+	assert_str(step.default_theme_path).is_equal("")
+
+
+func test_apply_default_theme_step_warns_and_skips_when_path_empty_and_applyer_unset() -> void:
+	var step = ApplyDefaultThemeStep.new()
+	var context = _make_empty_context()
+	context.runtime_room = auto_free(Node2D.new())
+	context.runtime_room_data = auto_free(RoomData.new())
+	# default_theme_path defaults to "" and theme_applyer is unset
+
+	step.run(context)
+
+	assert_bool(context.report.is_has_fatal()).is_false()
+	assert_bool(context.report.is_has_saverity(BakeIssue.Severity.WARNING)).is_true()
 
 
 # ── Helpers ───────────────────────────────────────────────────────

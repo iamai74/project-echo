@@ -1,9 +1,10 @@
 ## EditorConfig unit tests.
 ##
 ## EditorConfig is the single configuration access point for the Echo World
-## Editor addon: it exposes the authoritative world cell size injected by the
-## plugin as an integer, and wraps Godot's editor-only EditorSettings for three
-## user-local preferences (show_grid, snap_enabled, show_preview).
+## Editor addon: it exposes the authoritative world cell size as an integer
+## (default 32, overridden by the host), and wraps Godot's editor-only
+## EditorSettings for three user-local preferences (show_grid, snap_enabled,
+## show_preview).
 ##
 ## Outside a running editor (the headless GdUnit4 runtime, where
 ## Engine.is_editor_hint() is false) the preferences are stored in an in-memory
@@ -57,16 +58,17 @@ func test_config_instantiates_as_refcounted() -> void:
 	assert_bool(config is RefCounted).is_true()
 
 
-## get_cell_size() reads the cell size the plugin injects, not a global or a
-## second editor-local setting.
-func test_get_cell_size_reads_injected_cell_size() -> void:
+## get_cell_size() reads the cell size the config was constructed with, not a
+## global or a second editor-local setting.
+func test_get_cell_size_reads_constructed_cell_size() -> void:
 	var config = auto_free(EditorConfig.new(16))
 
 	assert_int(config.get_cell_size()).is_equal(16)
 
 
-## The plugin injects World.settings.tile_size, the single authoritative value.
-func test_get_cell_size_matches_world_tile_size() -> void:
+## The host may pass World.settings.tile_size to keep the addon in sync with the
+## project; the addon itself never reads host settings.
+func test_host_can_pass_world_tile_size() -> void:
 	var config = auto_free(EditorConfig.new(World.settings.tile_size))
 
 	assert_int(config.get_cell_size()).is_equal(World.settings.tile_size)
@@ -77,6 +79,25 @@ func test_get_cell_size_falls_back_to_default() -> void:
 	var config = auto_free(EditorConfig.new())
 
 	assert_int(config.get_cell_size()).is_equal(32)
+
+
+## A host bootstrapper can override the cell size after the plugin created its
+## shared EditorConfig instance.
+func test_set_cell_size_overrides_value() -> void:
+	var config = auto_free(EditorConfig.new())
+	config.set_cell_size(48)
+
+	assert_int(config.get_cell_size()).is_equal(48)
+
+
+## A non-positive cell size is ignored so a bad host value cannot break the
+## grid conversion; the previous value stays in effect.
+func test_set_cell_size_ignores_non_positive_values() -> void:
+	var config = auto_free(EditorConfig.new(16))
+	config.set_cell_size(0)
+	config.set_cell_size(-32)
+
+	assert_int(config.get_cell_size()).is_equal(16)
 
 
 # --- Editor preferences ----------------------------------------------

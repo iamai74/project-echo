@@ -1,6 +1,7 @@
 extends Node
 
 const ROOM_SCENE := preload("res://debug/scenes/world/bake/test_scene_for_bake.tscn")
+const DEFAULT_THEME_PATH := "res://resources/themes/default/default_theme.tres"
 
 
 func _ready() -> void:
@@ -17,6 +18,7 @@ func _ready() -> void:
 		if step is SaveRoomDataStep:
 			step.output_root = "res://debug/" + SaveRoomDataStep.ROOMS_SUFFIX
 		elif step is ApplyDefaultThemeStep:
+			step.default_theme_path = DEFAULT_THEME_PATH
 			step.theme_applyer = _apply_theme
 	context = pipeline.run(context)
 	_print_result(context)

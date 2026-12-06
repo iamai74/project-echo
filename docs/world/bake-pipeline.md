@@ -237,19 +237,23 @@ Outputs:
 
 **ID:** `apply_default_theme`
 
-Loads the default theme from:
+Applies the host theme through a host-injected `theme_applyer: Callable`:
 
 ```text
-res://resources/themes/default/default_theme.tres
+func(room: Node, theme_path: String, room_data: RoomData) -> void
 ```
 
-and runs `ThemeApplyer.apply(runtime_room, theme, runtime_room_data)`.
+The addon ships no host theme path: `default_theme_path` defaults to `""` and
+the step never loads the theme itself. The host configures both the path and the
+applyer.
+
+- When the runtime room or `RoomData` is missing, the step reports a fatal error.
+- When `default_theme_path` is empty or `theme_applyer` is unset, the step adds a
+  warning, leaves the room unthemed and the bake continues.
 
 This step only applies visuals. It does not change `RoomData` or topology.
 
-If the runtime room or `RoomData` is missing, or the default theme cannot be loaded, it reports a fatal error.
-
-The default theme is currently built separately through the theme build pipeline. See [themes.md](themes.md).
+The theme is built separately through the theme build pipeline. See [themes.md](themes.md).
 
 ---
 
@@ -325,10 +329,11 @@ Examples:
 
 - missing semantic data;
 - missing runtime room when applying a theme;
-- invalid default theme path;
 - failed save operation.
 
 Validation errors do not automatically abort unless escalated to fatal. They remain in the report and should be fixed at the authoring source.
+
+An unconfigured theme path or `theme_applyer` is a warning, not a fatal issue: the bake completes and saves the runtime room unthemed.
 
 ---
 
@@ -384,7 +389,7 @@ Runtime does not repeat brush collection, processing or validation.
 - Room database update is not implemented.
 - Incremental bake and batch bake tooling are not implemented.
 - Volume data are not baked (out of scope for this pipeline).
-- The default theme is always applied during bake; biome-driven theme selection is planned.
+- Theme application is optional and host-configured: `ApplyDefaultThemeStep` skips it with a warning until the host sets `default_theme_path` and `theme_applyer`; biome-driven theme selection is planned.
 - The pipeline currently relies on debug/test drivers rather than a finished editor integration.
 
 ---

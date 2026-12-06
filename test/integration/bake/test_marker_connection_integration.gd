@@ -43,6 +43,7 @@ func _make_steps() -> Array[BakeStep]:
 	# contract runs the same set the default pipeline uses.
 	var theme_step := ApplyDefaultThemeStep.new()
 	theme_step.theme_applyer = _apply_host_theme
+	theme_step.default_theme_path = "res://resources/themes/default/default_theme.tres"
 
 	var steps: Array[BakeStep] = [
 		CollectBrushesStep.new(BrushCollector.new()),

@@ -1,9 +1,11 @@
 ## Single configuration access point for the Echo editor addon.
 ##
 ## Wraps Godot's `EditorSettings` for the addon's user-local editor preferences
-## and exposes the authoritative world cell size injected by the plugin as an
-## integer. Editor components receive one shared `EditorConfig` instance instead
-## of reaching for `EditorSettings` on their own.
+## and exposes the authoritative world cell size as an integer. The host injects
+## its project value with `set_cell_size()`; the addon never reads host settings
+## itself and falls back to `DEFAULT_TILE_SIZE` when no value is injected. Editor
+## components receive one shared `EditorConfig` instance instead of reaching for
+## `EditorSettings` on their own.
 @tool
 class_name EditorConfig
 extends RefCounted
@@ -30,6 +32,18 @@ func _init(tile_size: int = DEFAULT_TILE_SIZE) -> void:
 
 func get_cell_size() -> int:
 	return _tile_size
+
+
+## Override the cell size after construction.
+##
+## The host calls this once the plugin has created its `EditorConfig`, so the
+## addon can honour the project's tile size without referencing host settings.
+## Non-positive values are ignored and the current cell size stays in effect.
+func set_cell_size(value: int) -> void:
+	if value <= 0:
+		push_warning("EditorConfig: ignoring non-positive cell size %d" % value)
+		return
+	_tile_size = value
 
 
 func is_grid_visible() -> bool:

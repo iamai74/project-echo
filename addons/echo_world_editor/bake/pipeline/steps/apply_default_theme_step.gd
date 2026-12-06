@@ -1,10 +1,9 @@
 class_name ApplyDefaultThemeStep
 extends BakeStep
 
-# Default theme path. Override to configure a different theme.
-const DEFAULT_THEME_PATH := "res://resources/themes/default/default_theme.tres"
-
-@export var default_theme_path: String = DEFAULT_THEME_PATH
+# Host theme path. The addon ships no default host path; the host injects a
+# path and a theme_applyer hook to configure theme application.
+@export var default_theme_path: String = ""
 
 ## Host-provided theme application hook. The addon cannot reference a host
 ## theme applyer, so the host injects one. Expected signature:

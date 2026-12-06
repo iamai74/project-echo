@@ -324,7 +324,7 @@ scenes/rooms/<room_name>/<room_name>_runtime.tscn
 
 ## 6. Build and apply a theme
 
-Theme data is built separately from the room bake pipeline. The default theme is applied during bake.
+Theme data is built separately from the room bake pipeline. The host configures the theme path and applyer; `ApplyDefaultThemeStep` applies that theme during bake, or skips it with a warning when none is configured.
 
 See [themes.md](themes.md).
 

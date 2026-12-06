@@ -363,15 +363,16 @@ The current implementation does not use cell position to choose a deterministic 
 
 ## Default Theme During Bake
 
-`ApplyDefaultThemeStep` loads:
+`ApplyDefaultThemeStep` does not build or load a theme itself. The host injects
+a `theme_applyer` callback and a `default_theme_path`; the step calls the
+callback with the generated runtime room, the path and the `RoomData` before the
+room is saved. This makes the baked runtime scene previewable in the editor.
 
-```text
-res://resources/themes/default/default_theme.tres
-```
+The addon ships no host theme path, so `default_theme_path` defaults to `""`.
+When the path is empty or no applyer is injected, the step adds a warning and
+leaves the room unthemed; the bake still completes.
 
-and applies it to the generated runtime room before the room is saved. This makes the baked runtime scene previewable in the editor.
-
-The runtime is free to apply a different theme later; the bake step exists only to produce a themed default artifact.
+The runtime is free to apply a different theme later; the bake step exists only to produce a themed default artifact when the host configures one.
 
 ---
 
@@ -387,7 +388,7 @@ Implemented:
 - `ThemeInfo` and `TilePack` generation;
 - saving built theme resources;
 - theme application to `RoomData` cells;
-- default theme application during room baking.
+- host-configured default theme application during room baking (skipped with a warning when unconfigured).
 
 Not yet implemented:
 
