@@ -5,6 +5,12 @@
 ## expected artifact paths from the room's scene file path, and returns a
 ## `BakeResult`. No editor API calls beyond storing the optional
 ## `EditorInterface` (open-scene is a later task). Headless-testable.
+##
+## A host may pass a full custom step list via `custom_steps` (a `BakePipeline`
+## built from it is used instead of the default), pass an already configured
+## `pipeline`, or use `BakeStepRegistry` (S3-4/S3-5) to extend the default. When
+## both `custom_steps` and `pipeline` are given, `custom_steps` wins with a
+## warning.
 @tool
 class_name EditorBakeOrchestrator
 extends RefCounted
@@ -19,9 +25,23 @@ var _editor_interface: EditorInterface = null
 var _pipeline: BakePipeline
 
 
-func _init(editor_interface: EditorInterface = null, pipeline: BakePipeline = null) -> void:
+func _init(
+		editor_interface: EditorInterface = null,
+		pipeline: BakePipeline = null,
+		custom_steps: Array[BakeStep] = []
+) -> void:
 	_editor_interface = editor_interface
-	_pipeline = pipeline if pipeline != null else BakePipeline.new()
+	if not custom_steps.is_empty():
+		if pipeline != null:
+			push_warning(
+				"EditorBakeOrchestrator: both a pipeline and custom_steps were provided; "
+				+ "custom_steps wins"
+			)
+		_pipeline = BakePipeline.new(custom_steps)
+	elif pipeline != null:
+		_pipeline = pipeline
+	else:
+		_pipeline = BakePipeline.new()
 
 
 ## Build the context, run the configured pipeline, and return the outcome.

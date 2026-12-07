@@ -42,3 +42,16 @@ func get_processor_for_brush(brush: SemanticBrush) -> BakeProcessor:
 	if custom_type_id != "":
 		return _custom_processors.get(custom_type_id)
 	return _processors.get(brush.get_brush_type())
+
+
+## Build a registry with the three built-in processors registered.
+##
+## `BakePipeline` and `EditorValidation` both use this factory, so the pre-bake
+## validation produces the same semantic layers the bake pipeline would and the
+## "safe to bake" gate cannot drift from bake-time validation.
+static func create_default() -> BakeProcessorRegistry:
+	var registry := BakeProcessorRegistry.new()
+	registry.register(SemanticBrush.BrushType.PLATFORM, PlatformBakeProcessor.new())
+	registry.register(SemanticBrush.BrushType.WALL, WallBakeProcessor.new())
+	registry.register(SemanticBrush.BrushType.BACKGROUND, BackgroundBakeProcessor.new())
+	return registry

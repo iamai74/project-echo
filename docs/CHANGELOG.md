@@ -1,3 +1,16 @@
+## 2026-12-07
+
+- Implemented Stage S3 (validator, bake step and processor extension APIs) of the addon isolation plan:
+  - added `BakeStepRegistry` (addon root script): `register(id, step, after, before)`, `get_step`, `get_ordered_steps`, `init`/`get_registry`/`reset`; steps are ordered by `after`/`before` constraints then registration order, duplicate registration warns and overwrites, and a constraint that references an unknown step id is ignored with a warning
+  - `BakePipeline.new()` appends the registered steps after its built-in steps, so the default pipeline runs host steps; `custom_steps` still replaces the whole pipeline
+  - `ValidateStep` and `EditorValidation` now share one default validator set through `ValidateStep.create_default_validators()`: the seven built-in validators followed by everything registered in `ValidatorRegistry`
+  - `EditorBakeOrchestrator` accepts an optional `custom_steps` array that builds a full custom pipeline; it wins over an injected pipeline with a warning
+  - review fixes: `EditorValidation` now builds its semantic data with the same built-in processor set as `BakePipeline` (it previously baked wall cells only), so platform and background issues reach the pre-bake gate; `BakeProcessorRegistry.create_default()` is the single factory for both
+  - review fixes: `PostBakeTopologyProcessor` clears its position map on every `execute()`, so a processor reused for the platform and wall layers no longer treats the previous layer as neighbours (this produced spurious wall corner mismatches whenever a wall touched a platform)
+  - review fixes: removed the stale `ValidatorRegistry`/`BakeStepRegistry` doc claims about registry wiring and plugin lifecycle; the new registry tests now await the GdUnit error assertions so they really check the warnings and errors
+- Verified: full GdUnit4 suite 1352 cases green (0 errors, 0 failures, 23 skipped); `gdlint` clean for the changed addon and test files; `godot --headless --editor --quit` parses the project without errors; a headless probe of `debug/scenes/world/bake/test_scene_for_bake.tscn` reports the same `Platform brushes overlap` error from pre-bake validation and from the bake pipeline.
+- Updated `docs/world_editor/World Editor Architecture.md`, `docs/world_editor/architecture/Addon_Extension_Architecture.md` and `docs/README.md`.
+
 ## 2026-12-06
 
 - Implemented Stage S1 (boundary: remove addon → host dependencies) of the addon isolation plan:

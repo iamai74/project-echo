@@ -204,3 +204,43 @@ func test_orchestrator_default_pipeline_is_used_when_none_provided() -> void:
 	var orchestrator = EditorBakeOrchestrator.new()
 
 	assert_object(orchestrator._pipeline).is_instanceof(BakePipeline)
+
+
+# --- Custom steps injection ---
+
+func test_orchestrator_uses_custom_steps() -> void:
+	var custom_step := BakeStep.new()
+	var orchestrator = EditorBakeOrchestrator.new(null, null, [custom_step])
+
+	assert_object(orchestrator._pipeline).is_instanceof(BakePipeline)
+	assert_int(orchestrator._pipeline._steps.size()).is_equal(1)
+	assert_bool(orchestrator._pipeline._steps[0] == custom_step).is_true()
+
+
+func test_orchestrator_custom_steps_override_injected_pipeline() -> void:
+	var custom_step := BakeStep.new()
+	var injected_pipeline := BakePipeline.new([BakeStep.new()])
+	var orchestrator = EditorBakeOrchestrator.new(null, injected_pipeline, [custom_step])
+
+	assert_object(orchestrator._pipeline._steps[0]).is_equal(custom_step)
+
+
+func test_orchestrator_warns_when_pipeline_and_custom_steps_are_both_given() -> void:
+	var custom_step := BakeStep.new()
+	var injected_pipeline := BakePipeline.new([BakeStep.new()])
+	var build := func() -> void:
+		EditorBakeOrchestrator.new(null, injected_pipeline, [custom_step])
+
+	await assert_error(build).is_push_warning(
+		(
+			"EditorBakeOrchestrator: both a pipeline and custom_steps were provided; "
+			+ "custom_steps wins"
+		)
+	)
+
+
+func test_orchestrator_default_pipeline_when_custom_steps_empty() -> void:
+	var orchestrator = EditorBakeOrchestrator.new(null, null, [])
+
+	assert_object(orchestrator._pipeline).is_instanceof(BakePipeline)
+	assert_int(orchestrator._pipeline._steps.size()).is_greater(0)

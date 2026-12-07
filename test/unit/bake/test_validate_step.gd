@@ -91,3 +91,45 @@ func _make_context_with_duplicate_platform_cells() -> RoomBakeContext:
 	context.semantic_data.spatial_layers.set_cells(SpatialLayer.SpatialType.PLATFORM, cells)
 
 	return context
+
+
+# --- ValidatorRegistry integration ---
+
+func before_test() -> void:
+	ValidatorRegistry.init()
+
+
+func after_test() -> void:
+	ValidatorRegistry.reset()
+
+
+func test_default_includes_registry_validators() -> void:
+	var stub := BakeValidator.new()
+	ValidatorRegistry.get_registry().register("stub", stub)
+
+	var step := ValidateStep.new()
+	var validators := step.get_validators()
+
+	assert_int(validators.size()).is_equal(8)
+	assert_bool(validators.has(stub)).is_true()
+
+
+func test_explicit_array_is_used_unchanged() -> void:
+	var stub := BakeValidator.new()
+	ValidatorRegistry.get_registry().register("stub", stub)
+
+	var explicit: Array[BakeValidator] = [BakeValidator.new(), BakeValidator.new()]
+	var step := ValidateStep.new(explicit)
+
+	assert_int(step.get_validators().size()).is_equal(2)
+	assert_bool(step.get_validators().has(stub)).is_false()
+
+
+func test_default_includes_registry_validators_in_run() -> void:
+	var stub: BakeValidator = mock(BakeValidator)
+	ValidatorRegistry.get_registry().register("stub", stub)
+
+	var context = _make_minimal_context()
+	ValidateStep.new().run(context)
+
+	verify(stub, 1).validate(context)

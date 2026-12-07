@@ -107,6 +107,28 @@ func test_l_shape_cell_gets_bottom_right_corner() -> void:
 	assert_int(corner_result.topology.corner).is_equal(CellCorner.Value.BOTTOM_RIGHT)
 
 
+# --- Reuse across layers: no neighbour leakage from a previous call ---
+
+func test_reused_processor_does_not_leak_cells_between_calls() -> void:
+	var processor = PostBakeTopologyProcessor.new()
+	var platform_cells: Array[SemanticSpatialCell] = [
+		_make_topology_cell(Vector2i(1, 0)),
+	]
+	processor.execute(platform_cells)
+
+	var wall_cells: Array[SemanticSpatialCell] = [
+		_make_topology_cell(Vector2i(1, 1)),
+	]
+	var result = processor.execute(wall_cells)
+
+	var output = result[0] as SemanticSpatialTopologyCell
+	assert_object(output).is_not_null()
+	# The platform cell at (1, 0) is a different layer and must not count as a
+	# top neighbour of the wall cell, so the wall cell stays isolated.
+	assert_int(output.topology.shape).is_equal(CellShape.Value.SINGLE)
+	assert_int(output.topology.corner).is_equal(CellCorner.Value.ALL)
+
+
 # --- Edge cell: missing TOP only -> TOP shape ---
 
 func test_missing_top_neighbour_gives_top_shape() -> void:

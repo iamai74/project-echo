@@ -4,9 +4,10 @@
 ## `RefCounted` object with no editor-only dependencies, so it can be
 ## instantiated and tested in headless mode.
 ##
-## The registry is editor metadata only. It does not change validation or
-## baking. Adding a genuinely new validator still requires the matching Core
-## support.
+## `ValidateStep` and `EditorValidation` both run the seven built-in validators
+## followed by everything registered here, so a host validator reaches bake-time
+## and pre-bake validation without an addon change. Host validators run after
+## the built-ins; within the registered set the order is registration order.
 @tool
 class_name ValidatorRegistry
 extends RefCounted
@@ -60,8 +61,8 @@ func get_all() -> Array[BakeValidator]:
 
 ## Initialise the validator registry.
 ##
-## This replaces the current singleton instance. It is intended to be called
-## once when the Echo World Editor plugin starts up (from `_enter_tree()`).
+## This replaces the current singleton instance with an empty one. The registry
+## is created lazily by `get_registry()`, so this is mainly a test helper.
 static func init() -> void:
 	_instance = ValidatorRegistry.new()
 
@@ -79,7 +80,9 @@ static func get_registry() -> ValidatorRegistry:
 
 ## Drop the singleton instance.
 ##
-## The plugin calls this when it shuts down, and tests call it between cases so
-## one case cannot observe another case's registrations.
+## Tests call this between cases so one case cannot observe another case's
+## registrations. The plugin does not reset the registry when it is disabled: a
+## host bootstrapper registers its validators once and is not re-entered by an
+## addon toggle, so keeping the registrations preserves the host's extension set.
 static func reset() -> void:
 	_instance = null

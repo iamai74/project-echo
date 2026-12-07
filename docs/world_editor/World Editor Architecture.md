@@ -84,7 +84,7 @@ Milestone 9, **Bake Integration**, is implemented:
 - Existing artifacts trigger an overwrite confirmation before baking; partial outputs after a failure are reported but never auto-deleted.
 - The orchestrator, result model and dock/plugin structure have headless GdUnit4 coverage. Live editor interaction (button click, overwrite dialog, opening the generated scene) still needs a human pass; see the Stage 9 verification record.
 
-Addon isolation stages S1–S3 are implemented: the generic semantic model, brushes, bake pipeline, builders and validators now live in `addons/echo_world_editor/`, and the addon owns `ValidatorRegistry` for host custom validators. `ValidateStep` defaults to the addon's seven generic validators. Host registration through the registries and the remaining editor-layer dependency inversion are planned in S4–S6; see `docs/world_editor/architecture/Addon_Isolation_Implementation_Plan.md`.
+Addon isolation stages S1–S3 of the implementation plan are implemented: the generic semantic model, brushes, bake pipeline, builders and validators live in `addons/echo_world_editor/`, and the addon owns `BrushRegistry`, `ValidatorRegistry` and `BakeStepRegistry` as the host extension points. `ValidateStep` and `EditorValidation` share one validator set (the seven generic validators plus host registrations) and the same built-in processor set, and the default `BakePipeline` runs registered host steps after its built-in steps. The Project Echo bootstrapper that injects cell size, theme and host extensions is planned in S4; see `docs/world_editor/architecture/Addon_Isolation_Implementation_Plan.md`.
 
 The dock builds on Godot's `EditorDock` class, which is marked experimental in Godot 4.7 and may change in future engine versions.
 
@@ -323,7 +323,8 @@ The plugin calls existing Core entry points and presents their results.
 - The plugin may initiate validation or baking and display reports.
 - The plugin must not silently bypass fatal validation errors.
 - Bake output paths and overwrite behavior must follow existing project conventions.
-- The generic validators are addon-owned; host custom validators are registered by name through `ValidatorRegistry` (target wiring in S6) or injected into `ValidateStep`/`EditorValidation`.
+- The generic validators are addon-owned. Host validators are registered by name through `ValidatorRegistry` and run in both `EditorValidation` and the bake pipeline's `ValidateStep`; an explicit array passed to either constructor replaces that default set.
+- Host bake steps are registered through `BakeStepRegistry` and run after the built-in pipeline steps. A host step that must run inside the built-in sequence (for example before `SaveRoomDataStep`) passes `custom_steps` to `BakePipeline` or `EditorBakeOrchestrator`.
 
 ## 11. Testing strategy
 

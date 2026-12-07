@@ -157,7 +157,7 @@ Implemented systems:
 - baked `RoomData` and runtime room scenes;
 - theme build and application pipeline;
 - Echo World Editor plugin foundation, editor configuration (user-local preferences and cell-size display), brush metadata registry, brush editing, marker editing, connection editing, validation results UI and bake integration;
-- addon-owned generic world authoring and bake code with a named `ValidatorRegistry` for custom validators;
+- addon-owned generic world authoring and bake code with `BrushRegistry`, `ValidatorRegistry` and `BakeStepRegistry` extension points;
 - GdUnit4 unit and integration test suites.
 
 In progress or partially implemented:

@@ -18,6 +18,14 @@ const DEFAULT_STEP_IDS: Array[StringName] = [
 ]
 
 
+func before_test() -> void:
+	BakeStepRegistry.init()
+
+
+func after_test() -> void:
+	BakeStepRegistry.reset()
+
+
 class MockBakeStep:
 	extends BakeStep
 
@@ -178,3 +186,31 @@ func test_default_registry_wires_processors() -> void:
 	assert_object(registry.get_processor(SemanticBrush.BrushType.PLATFORM)).is_class(&"PlatformBakeProcessor")
 	assert_object(registry.get_processor(SemanticBrush.BrushType.WALL)).is_class(&"WallBakeProcessor")
 	assert_object(registry.get_processor(SemanticBrush.BrushType.BACKGROUND)).is_class(&"BackgroundBakeProcessor")
+
+
+func test_default_pipeline_appends_registered_steps() -> void:
+	var execution_log: Array[StringName] = []
+	var step := _make_step(&"host_step", execution_log)
+	BakeStepRegistry.get_registry().register(&"host_step", step)
+
+	var pipeline := BakePipeline.new()
+	var step_ids: Array[StringName] = []
+	for s in pipeline._steps:
+		step_ids.append(s.get_id())
+
+	assert_array(step_ids).contains_exactly(DEFAULT_STEP_IDS + [&"host_step"])
+	assert_object(pipeline._steps[pipeline._steps.size() - 1]).is_equal(step)
+
+
+func test_custom_steps_do_not_include_registered_steps() -> void:
+	var execution_log: Array[StringName] = []
+	var step := _make_step(&"host_step", execution_log)
+	BakeStepRegistry.get_registry().register(&"host_step", step)
+	var custom_step := _make_step(&"custom_step", execution_log)
+
+	var pipeline := BakePipeline.new([custom_step])
+	var step_ids: Array[StringName] = []
+	for s in pipeline._steps:
+		step_ids.append(s.get_id())
+
+	assert_array(step_ids).contains_exactly([&"custom_step"])

@@ -114,6 +114,28 @@ func test_get_processor_by_type_id_returns_registered_processor() -> void:
 	assert_bool(registry.get_processor_by_type_id("my.trap") == processor).is_true()
 
 
+func test_create_default_registers_all_builtin_processors() -> void:
+	var registry := BakeProcessorRegistry.create_default()
+
+	assert_int(registry.get_types().size()).is_equal(3)
+	assert_object(registry.get_processor(SemanticBrush.BrushType.PLATFORM)) \
+		.is_instanceof(PlatformBakeProcessor)
+	assert_object(registry.get_processor(SemanticBrush.BrushType.WALL)) \
+		.is_instanceof(WallBakeProcessor)
+	assert_object(registry.get_processor(SemanticBrush.BrushType.BACKGROUND)) \
+		.is_instanceof(BackgroundBakeProcessor)
+
+
+func test_create_default_returns_independent_registries() -> void:
+	var first := BakeProcessorRegistry.create_default()
+	var second := BakeProcessorRegistry.create_default()
+	var custom = BakeProcessor.new()
+
+	first.register_by_type_id("my.trap", custom)
+
+	assert_object(second.get_processor_by_type_id("my.trap")).is_null()
+
+
 func test_register_by_type_id_trims_whitespace() -> void:
 	var registry = BakeProcessorRegistry.new()
 	var processor = BakeProcessor.new()

@@ -6,12 +6,11 @@ var _steps: Array[BakeStep] = []
 
 func _init(custom_steps: Array[BakeStep] = []) -> void:
 	if custom_steps.is_empty():
-		var registry = _create_registry()
 		var collector = _create_brush_collector()
 		_steps = [
 			CollectBrushesStep.new(collector),
 			InitSemanticDataStep.new(),
-			BakeSemanticLayerStep.new(registry),
+			BakeSemanticLayerStep.new(BakeProcessorRegistry.create_default()),
 			PostProcessStep.new(),
 			BakeMarkersStep.new(),
 			BakeConnectionsStep.new(),
@@ -20,6 +19,7 @@ func _init(custom_steps: Array[BakeStep] = []) -> void:
 			ApplyDefaultThemeStep.new(),
 			SaveRoomDataStep.new()
 		]
+		_steps.append_array(BakeStepRegistry.get_registry().get_ordered_steps())
 	else:
 		_steps = custom_steps
 
@@ -39,14 +39,6 @@ func run(context: RoomBakeContext) -> RoomBakeContext:
 func _create_brush_collector() -> BrushCollector:
 	var brush_collector = BrushCollector.new()
 	return brush_collector
-
-
-func _create_registry() -> BakeProcessorRegistry:
-	var registry = BakeProcessorRegistry.new()
-	registry.register(SemanticBrush.BrushType.PLATFORM, PlatformBakeProcessor.new())
-	registry.register(SemanticBrush.BrushType.WALL, WallBakeProcessor.new())
-	registry.register(SemanticBrush.BrushType.BACKGROUND, BackgroundBakeProcessor.new())
-	return registry
 
 
 func _print_errors(context: RoomBakeContext) -> void:

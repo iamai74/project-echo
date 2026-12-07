@@ -1,11 +1,9 @@
 # gdlint:ignore=max-public-methods
 ## EditorValidation unit tests.
 ##
-## Verifies that the validation wrapper correctly invokes the addon
-## `AuthoringBrushValidator`, `MarkerPlacementValidator` and
-## `ConnectionPointValidator` and returns the expected issues for different
-## brush configurations. Topology and full bake validation stay in the bake
-## pipeline and are covered by the bake tests.
+## Verifies that the validation wrapper correctly invokes the addon validator
+## set (the same 7 validators `ValidateStep` uses) and returns the expected
+## issues for different brush configurations.
 extends GdUnitTestSuite
 
 
@@ -13,7 +11,12 @@ var _validation: EditorValidation = null
 
 
 func before_test() -> void:
+	ValidatorRegistry.init()
 	_validation = EditorValidation.new()
+
+
+func after_test() -> void:
+	ValidatorRegistry.reset()
 
 
 # --- No brushes ---
@@ -32,6 +35,69 @@ func test_null_root_returns_no_issues() -> void:
 	var issues: Array[BakeIssue] = _validation.validate_scene(null)
 
 	assert_int(issues.size()).is_equal(0)
+
+
+# --- Default validator set ---
+
+## The default validator set matches `ValidateStep`: same 7 validator classes
+## in the same order.
+func test_default_validators_match_validate_step() -> void:
+	var editor_validators := EditorValidation.new().get_validators()
+	var step_validators := ValidateStep.new().get_validators()
+
+	assert_int(editor_validators.size()).is_equal(7)
+	assert_int(step_validators.size()).is_equal(7)
+	assert_object(editor_validators[0]).is_instanceof(DuplicateCellValidator)
+	assert_object(editor_validators[1]).is_instanceof(SemanticOverlapValidator)
+	assert_object(editor_validators[2]).is_instanceof(TopologyValidator)
+	assert_object(editor_validators[3]).is_instanceof(SemanticCellValidator)
+	assert_object(editor_validators[4]).is_instanceof(AuthoringBrushValidator)
+	assert_object(editor_validators[5]).is_instanceof(MarkerPlacementValidator)
+	assert_object(editor_validators[6]).is_instanceof(ConnectionPointValidator)
+
+
+## The default set is also exposed through get_validators().
+func test_get_validators_returns_default_set() -> void:
+	var validators := EditorValidation.new().get_validators()
+
+	assert_int(validators.size()).is_equal(7)
+
+
+## A host validator registered in `ValidatorRegistry` is part of the default set
+## and runs during pre-bake validation.
+func test_registered_validator_is_included_and_runs() -> void:
+	var stub: BakeValidator = mock(BakeValidator)
+	ValidatorRegistry.get_registry().register("stub", stub)
+	var validation := EditorValidation.new()
+
+	var root = auto_free(_create_room())
+	var brush = auto_free(_create_platform_brush())
+	brush.position = Vector2(32.0, 32.0)
+	root.add_child(brush)
+	validation.validate_scene(root)
+
+	assert_bool(validation.get_validators().has(stub)).is_true()
+	verify(stub, 1).validate(any())
+
+
+## Pre-bake validation runs the same built-in processors as `BakePipeline`, so a
+## platform overlap is reported before baking, by the processor that emits it at
+## bake time.
+func test_platform_overlap_is_reported_from_bake_data() -> void:
+	var root = auto_free(_create_room())
+	var first = auto_free(_create_platform_brush())
+	first.position = Vector2(32.0, 32.0)
+	first.size = Vector2i(2, 1)
+	root.add_child(first)
+	var second = auto_free(_create_platform_brush())
+	second.position = Vector2(64.0, 32.0)
+	root.add_child(second)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.ERROR)
+	assert_bool(issues[0].message.find("Platform brushes overlap") >= 0).is_true()
 
 
 # --- Injected validators ---

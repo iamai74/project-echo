@@ -11,6 +11,10 @@ func execute(cells: Array[SemanticSpatialCell]) -> Array[SemanticSpatialCell]:
 	var empty_arr: Array[SemanticSpatialTopologyCell] = []
 	empty_arr.assign(cells)
 	_cells = empty_arr
+	# A processor instance is reused for several layers; the position map must
+	# not keep cells from a previous call, or the earlier layer becomes a false
+	# neighbour of the current one.
+	_cells_dict = {}
 	for cell in _cells:
 		_cells_dict[cell.cell] = cell
 
