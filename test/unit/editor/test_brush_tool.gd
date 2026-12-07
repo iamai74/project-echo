@@ -9,6 +9,13 @@
 extends GdUnitTestSuite
 
 
+class _CustomTrapBrush:
+	extends SemanticBrush
+
+	func get_brush_type() -> BrushType:
+		return BrushType.CUSTOM
+
+
 var _brush_tool: BrushTool = null
 var _context: ToolContext = null
 var _dummy_control: Control = null
@@ -163,6 +170,132 @@ func test_get_brush_script_prefers_registered_descriptor_script() -> void:
 	# BackgroundBrush.get_fill_color() is gray: equal R/G/B components.
 	assert_float(color.r).is_equal(color.g)
 	assert_float(color.g).is_equal(color.b)
+
+
+# --- Descriptor-first script resolution ---
+
+## A registered descriptor script is returned for a custom `CUSTOM` type.
+func test_get_brush_script_returns_custom_script_for_custom_type() -> void:
+	BrushRegistry.get_registry().register_brush_type(
+		SemanticBrush.BrushType.CUSTOM,
+		BrushDescriptor.new(
+			SemanticBrush.BrushType.CUSTOM,
+			"Custom Brush",
+			BrushRegistry.CATEGORY_SPATIAL,
+			WallBrush,
+			"custom-brush"
+		)
+	)
+
+	var resolved: Script = _brush_tool.get_brush_script(SemanticBrush.BrushType.CUSTOM)
+	assert_bool(resolved == WallBrush).is_true()
+
+
+## Without a registered script, a built-in type resolves to its addon class.
+func test_get_brush_script_platform_without_script_returns_platform_brush() -> void:
+	var resolved: Script = _brush_tool.get_brush_script(SemanticBrush.BrushType.PLATFORM)
+	assert_bool(resolved == PlatformBrush).is_true()
+
+
+## An unregistered `CUSTOM` type with no script returns null.
+func test_get_brush_script_unregistered_custom_returns_null() -> void:
+	var resolved: Script = _brush_tool.get_brush_script(SemanticBrush.BrushType.CUSTOM)
+	assert_object(resolved).is_null()
+
+
+# --- Custom brush placement ---
+
+## Selecting a registered custom id adopts its brush type and script.
+func test_set_custom_brush_type_selects_registered_descriptor() -> void:
+	_register_custom_trap()
+
+	_brush_tool.set_custom_brush_type("my.trap")
+
+	assert_str(_brush_tool.get_custom_brush_type_id()).is_equal("my.trap")
+	assert_int(_brush_tool.get_brush_type()).is_equal(SemanticBrush.BrushType.CUSTOM)
+	assert_bool(_brush_tool.can_create_current()).is_true()
+
+
+## Selecting a built-in type clears the custom selection so the tool cannot
+## place the previously selected custom brush.
+func test_set_brush_type_clears_custom_selection() -> void:
+	_register_custom_trap()
+	_brush_tool.set_custom_brush_type("my.trap")
+
+	_brush_tool.set_brush_type(SemanticBrush.BrushType.WALL)
+
+	assert_str(_brush_tool.get_custom_brush_type_id()).is_equal("")
+	assert_int(_brush_tool.get_brush_type()).is_equal(SemanticBrush.BrushType.WALL)
+
+
+## An unregistered type id is rejected and keeps the previous selection.
+func test_set_custom_brush_type_unknown_keeps_previous_selection() -> void:
+	_brush_tool.set_brush_type(SemanticBrush.BrushType.WALL)
+
+	_brush_tool.set_custom_brush_type("missing.trap")
+
+	assert_str(_brush_tool.get_custom_brush_type_id()).is_equal("")
+	assert_int(_brush_tool.get_brush_type()).is_equal(SemanticBrush.BrushType.WALL)
+
+
+## A custom descriptor script resolves by type id, not through the enum map.
+func test_get_brush_script_by_type_id_returns_registered_script() -> void:
+	_register_custom_trap()
+
+	var resolved: Script = _brush_tool.get_brush_script_by_type_id("my.trap")
+	assert_bool(resolved == _CustomTrapBrush).is_true()
+	assert_object(_brush_tool.get_brush_script_by_type_id("missing.trap")).is_null()
+
+
+## Placement stamps the selected custom type id on the instantiated brush.
+func test_create_brush_instance_stamps_custom_type_id() -> void:
+	_register_custom_trap()
+	_brush_tool.set_custom_brush_type("my.trap")
+
+	var brush: SemanticBrush = _brush_tool._create_brush_instance()
+	auto_free(brush)
+
+	assert_object(brush).is_not_null()
+	assert_int(brush.get_brush_type()).is_equal(SemanticBrush.BrushType.CUSTOM)
+	assert_str(brush.get_custom_type_id()).is_equal("my.trap")
+
+
+## Built-in placement leaves the custom type id empty.
+func test_create_brush_instance_without_custom_id_is_empty() -> void:
+	var brush: SemanticBrush = _brush_tool._create_brush_instance()
+	auto_free(brush)
+
+	assert_object(brush).is_not_null()
+	assert_str(brush.get_custom_type_id()).is_equal("")
+
+
+## A custom descriptor whose script is missing cannot be created.
+func test_can_create_custom_requires_script() -> void:
+	BrushRegistry.get_registry().register_custom_brush(
+		"my.trap",
+		BrushDescriptor.new(
+			SemanticBrush.BrushType.CUSTOM,
+			"Trap",
+			BrushRegistry.CATEGORY_SPATIAL,
+			null,
+			"my.trap"
+		)
+	)
+
+	assert_bool(_brush_tool.can_create_custom("my.trap")).is_false()
+
+
+func _register_custom_trap() -> void:
+	BrushRegistry.get_registry().register_custom_brush(
+		"my.trap",
+		BrushDescriptor.new(
+			SemanticBrush.BrushType.CUSTOM,
+			"Trap",
+			BrushRegistry.CATEGORY_SPATIAL,
+			_CustomTrapBrush,
+			"my.trap"
+		)
+	)
 
 
 # --- Grid snapping ---

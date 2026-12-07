@@ -314,3 +314,183 @@ func test_get_registry_after_reset_returns_empty_instance() -> void:
 
 	assert_object(registry).is_not_null()
 	assert_int(registry.get_registered_type_count()).is_equal(0)
+
+
+# --- Custom brush registration by type_id ---
+
+## Registering a custom descriptor with a `type_id` and reading it back returns
+## the same descriptor.
+func test_register_custom_brush_and_get_by_type_id() -> void:
+	var registry := BrushRegistry.new()
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Custom Wall",
+		BrushRegistry.CATEGORY_SPATIAL,
+		null,
+		"custom-wall"
+	)
+
+	registry.register_custom_brush("custom-wall", descriptor)
+
+	var found: BrushDescriptor = registry.get_descriptor_by_type_id("custom-wall")
+	assert_object(found).is_not_null()
+	assert_object(found).is_equal(descriptor)
+	assert_str(found.display_name).is_equal("Custom Wall")
+
+
+## The `type_id` is trimmed of surrounding whitespace before storage and lookup.
+func test_register_custom_brush_trims_type_id() -> void:
+	var registry := BrushRegistry.new()
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Custom Wall",
+		BrushRegistry.CATEGORY_SPATIAL,
+		null,
+		"custom-wall"
+	)
+
+	registry.register_custom_brush("  custom-wall  ", descriptor)
+
+	assert_object(registry.get_descriptor_by_type_id("custom-wall")).is_equal(descriptor)
+	assert_object(registry.get_descriptor_by_type_id("  custom-wall  ")).is_equal(descriptor)
+
+
+## Re-registering the same `type_id` keeps the last descriptor and warns.
+func test_register_custom_brush_duplicate_last_wins() -> void:
+	var registry := BrushRegistry.new()
+	var first := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"First Custom Wall",
+		BrushRegistry.CATEGORY_SPATIAL,
+		null,
+		"custom-wall"
+	)
+	var second := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Second Custom Wall",
+		BrushRegistry.CATEGORY_SPATIAL,
+		null,
+		"custom-wall"
+	)
+
+	registry.register_custom_brush("custom-wall", first)
+	registry.register_custom_brush("custom-wall", second)
+
+	assert_str(registry.get_descriptor_by_type_id("custom-wall").display_name).is_equal("Second Custom Wall")
+
+
+## An empty or whitespace-only `type_id` is rejected with `push_error` and not stored.
+func test_register_custom_brush_rejects_empty_type_id() -> void:
+	var registry := BrushRegistry.new()
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Custom Wall",
+		BrushRegistry.CATEGORY_SPATIAL,
+		null,
+		"custom-wall"
+	)
+
+	assert_error(func() -> void: registry.register_custom_brush("", descriptor)) \
+		.is_push_error("BrushRegistry: cannot register a custom brush with an empty type_id")
+	assert_error(func() -> void: registry.register_custom_brush("   ", descriptor)) \
+		.is_push_error("BrushRegistry: cannot register a custom brush with an empty type_id")
+
+	assert_object(registry.get_descriptor_by_type_id("")).is_null()
+	assert_object(registry.get_descriptor_by_type_id("custom-wall")).is_null()
+
+
+## A null descriptor is rejected with `push_error` and not stored.
+func test_register_custom_brush_rejects_null_descriptor() -> void:
+	var registry := BrushRegistry.new()
+
+	assert_error(func() -> void: registry.register_custom_brush("custom-wall", null)) \
+		.is_push_error("BrushRegistry: cannot register a null descriptor")
+
+	assert_object(registry.get_descriptor_by_type_id("custom-wall")).is_null()
+
+
+## Registering with a descriptor whose `type_id` is empty adopts the
+## registration key as its canonical id.
+func test_register_custom_brush_fills_empty_descriptor_type_id() -> void:
+	var registry := BrushRegistry.new()
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.CUSTOM,
+		"Trap",
+		BrushRegistry.CATEGORY_SPATIAL
+	)
+
+	registry.register_custom_brush("my.trap", descriptor)
+
+	assert_str(registry.get_descriptor_by_type_id("my.trap").type_id).is_equal("my.trap")
+
+
+## A descriptor carrying a different `type_id` is rejected so the registry key
+## cannot disagree with the descriptor.
+func test_register_custom_brush_rejects_mismatched_descriptor_type_id() -> void:
+	var registry := BrushRegistry.new()
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.CUSTOM,
+		"Trap",
+		BrushRegistry.CATEGORY_SPATIAL,
+		null,
+		"other.trap"
+	)
+
+	assert_error(func() -> void: registry.register_custom_brush("my.trap", descriptor)) \
+		.is_push_error(
+			"BrushRegistry: descriptor type_id 'other.trap' does not match registration key 'my.trap'"
+		)
+	assert_object(registry.get_descriptor_by_type_id("my.trap")).is_null()
+
+
+## `get_all_custom_descriptors()` returns every custom registration.
+func test_get_all_custom_descriptors_returns_registered_contents() -> void:
+	var registry := BrushRegistry.new()
+	var first := BrushDescriptor.new(
+		SemanticBrush.BrushType.CUSTOM,
+		"Trap",
+		BrushRegistry.CATEGORY_SPATIAL,
+		null,
+		"my.trap"
+	)
+	var second := BrushDescriptor.new(
+		SemanticBrush.BrushType.CUSTOM,
+		"Spike",
+		BrushRegistry.CATEGORY_SPATIAL,
+		null,
+		"my.spike"
+	)
+
+	registry.register_custom_brush("my.trap", first)
+	registry.register_custom_brush("my.spike", second)
+
+	var descriptors: Array[BrushDescriptor] = registry.get_all_custom_descriptors()
+	assert_int(descriptors.size()).is_equal(2)
+	assert_array(descriptors).contains_same_exactly([first, second])
+	assert_int(registry.get_all_descriptors().size()).is_zero()
+
+
+## Looking up an unregistered `type_id` returns `null`.
+func test_get_descriptor_by_type_id_unknown_returns_null() -> void:
+	var registry := BrushRegistry.new()
+
+	assert_object(registry.get_descriptor_by_type_id("does-not-exist")).is_null()
+
+
+## `reset()` clears custom registrations so a fresh singleton starts empty.
+func test_reset_clears_custom_registrations() -> void:
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+	var descriptor := BrushDescriptor.new(
+		SemanticBrush.BrushType.WALL,
+		"Custom Wall",
+		BrushRegistry.CATEGORY_SPATIAL,
+		null,
+		"custom-wall"
+	)
+	registry.register_custom_brush("custom-wall", descriptor)
+	assert_object(registry.get_descriptor_by_type_id("custom-wall")).is_not_null()
+
+	BrushRegistry.reset()
+
+	var fresh: BrushRegistry = BrushRegistry.get_registry()
+	assert_object(fresh.get_descriptor_by_type_id("custom-wall")).is_null()

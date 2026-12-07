@@ -37,6 +37,20 @@ func _make_connection(position: Vector2, enabled: bool = true) -> ConnectionPoin
 	return brush
 
 
+class MockCustomBrush:
+	extends SemanticBrush
+
+	func get_brush_type() -> BrushType:
+		return BrushType.CUSTOM
+
+
+func _make_custom(position: Vector2, type_id: String = "") -> MockCustomBrush:
+	var brush = auto_free(MockCustomBrush.new())
+	brush.position = position
+	brush.custom_type_id = type_id
+	return brush
+
+
 func _make_unknown(position: Vector2, enabled: bool = true) -> VolumeBrush:
 	var brush = auto_free(VolumeBrush.new())
 	brush.position = position
@@ -177,6 +191,42 @@ func test_unknown_disabled_brush_produces_no_issue() -> void:
 	_validate(context)
 
 	assert_bool(context.report.is_has_issues()).is_false()
+
+
+# --- CUSTOM brushes need a custom type id ---
+
+
+func test_custom_brush_without_type_id_produces_warning() -> void:
+	var context := _make_context()
+	var tile_size := World.settings.tile_size
+	context.brushes.add_brush(_make_custom(Vector2(tile_size, tile_size)))
+
+	_validate(context)
+
+	var issues := _issues_of(context, BakeIssue.IssueType.BRUSH_INVALID)
+	assert_int(issues.size()).is_equal(1)
+	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.WARNING)
+
+
+func test_custom_brush_with_type_id_is_validated_like_built_in() -> void:
+	var context := _make_context()
+	var tile_size := World.settings.tile_size
+	context.brushes.add_brush(_make_custom(Vector2(tile_size, tile_size), "my.trap"))
+
+	_validate(context)
+
+	assert_bool(context.report.is_has_issues()).is_false()
+
+
+func test_misaligned_custom_brush_with_type_id_produces_error() -> void:
+	var context := _make_context()
+	context.brushes.add_brush(_make_custom(Vector2(10, 10), "my.trap"))
+
+	_validate(context)
+
+	var issues := _issues_of(context, BakeIssue.IssueType.BRUSH_INVALID)
+	assert_int(issues.size()).is_equal(1)
+	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.ERROR)
 
 
 # --- One issue per bad brush ---

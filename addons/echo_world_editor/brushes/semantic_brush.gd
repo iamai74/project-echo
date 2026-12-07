@@ -11,6 +11,8 @@ enum BrushType {
 	#point and socket
 	MARKER,
 	CONNECTION_POINT,
+	#custom
+	CUSTOM,
 	#volume
 }
 
@@ -24,6 +26,18 @@ enum BrushType {
 		size = Vector2i(max(1, value.x), max(1, value.y))
 		queue_redraw()
 @export var priority: int = 0
+
+## Stable type id carried by host-registered custom brushes (registered via
+## BrushType.CUSTOM). Built-in brushes keep the empty-string default.
+##
+## Exported so a placed custom brush keeps its type id in the saved scene; the
+## id is what `BrushCollection` and the bake processors key custom brushes by.
+## Surrounding whitespace is stripped so ids compare consistently with
+## `BrushRegistry` and `BakeProcessorRegistry`.
+@export var custom_type_id: String = "":
+	set(value):
+		custom_type_id = value.strip_edges()
+		queue_redraw()
 
 ## Tile size in pixels used for drawing and as the fallback for the grid
 ## conversions. The editor framework or bake pipeline assigns the authoritative
@@ -43,6 +57,9 @@ var selected := false:
 	set(value):
 		selected = value
 		queue_redraw()
+
+func get_custom_type_id() -> String:
+	return custom_type_id
 
 
 func get_brush_type() -> BrushType:

@@ -1,8 +1,14 @@
+# gdlint:ignore=max-public-methods
 ## Brush unit tests.
 ## Covers: brush types, trait handling, size clamping, grid/pixel conversion,
 ## colour contracts, outline width expectation (skipped pending fix),
 ## label formatting and validation.
 extends GdUnitTestSuite
+
+
+class _CustomTypeIdBrush extends SemanticBrush:
+	func get_brush_type() -> BrushType:
+		return BrushType.CUSTOM
 
 # ── Brush types ──────────────────────────────────────────────────────
 
@@ -20,6 +26,37 @@ func test_wall_brush_reports_wall_type() -> void:
 func test_background_brush_reports_background_type() -> void:
 	var brush = auto_free(BackgroundBrush.new())
 	assert_int(brush.get_brush_type()).is_equal(SemanticBrush.BrushType.BACKGROUND)
+
+
+# ── BrushType enum ──────────────────────────────────────────────────
+
+
+func test_brush_type_custom_exists_as_last_value() -> void:
+	var keys: Array = SemanticBrush.BrushType.keys()
+	var values: Array = SemanticBrush.BrushType.values()
+	assert_bool(keys.has("CUSTOM")).is_true()
+	assert_str(keys[keys.size() - 1]).is_equal("CUSTOM")
+	assert_int(values[values.size() - 1]).is_equal(SemanticBrush.BrushType.CUSTOM)
+
+
+func test_brush_type_existing_values_keep_integer_positions() -> void:
+	assert_array(SemanticBrush.BrushType.keys()).is_equal([
+		"UNKNOWN",
+		"PLATFORM",
+		"WALL",
+		"BACKGROUND",
+		"MARKER",
+		"CONNECTION_POINT",
+		"CUSTOM"
+	])
+	assert_array(SemanticBrush.BrushType.values()).is_equal([0, 1, 2, 3, 4, 5, 6])
+	assert_int(SemanticBrush.BrushType.UNKNOWN).is_equal(0)
+	assert_int(SemanticBrush.BrushType.PLATFORM).is_equal(1)
+	assert_int(SemanticBrush.BrushType.WALL).is_equal(2)
+	assert_int(SemanticBrush.BrushType.BACKGROUND).is_equal(3)
+	assert_int(SemanticBrush.BrushType.MARKER).is_equal(4)
+	assert_int(SemanticBrush.BrushType.CONNECTION_POINT).is_equal(5)
+	assert_int(SemanticBrush.BrushType.CUSTOM).is_equal(6)
 
 
 # ── Marker and Volume Brushes ────────────────────────────────────────
@@ -137,6 +174,26 @@ func test_semantic_brush_get_brush_type_returns_unknown() -> void:
 	var brush = auto_free(SemanticBrush.new())
 	# Base class pushes an error and returns UNKNOWN.
 	assert_int(brush.get_brush_type()).is_equal(SemanticBrush.BrushType.UNKNOWN)
+
+
+# ── custom_type_id ──────────────────────────────────────────────────
+
+
+func test_custom_type_id_defaults_to_empty_string() -> void:
+	var brush = auto_free(_CustomTypeIdBrush.new())
+	assert_str(brush.get_custom_type_id()).is_equal("")
+
+
+func test_custom_type_id_returns_set_value() -> void:
+	var brush = auto_free(_CustomTypeIdBrush.new())
+	brush.custom_type_id = "custom/spike"
+	assert_str(brush.get_custom_type_id()).is_equal("custom/spike")
+
+
+func test_custom_type_id_strips_surrounding_whitespace() -> void:
+	var brush = auto_free(_CustomTypeIdBrush.new())
+	brush.custom_type_id = "  custom/spike  "
+	assert_str(brush.get_custom_type_id()).is_equal("custom/spike")
 
 
 # ── PlatformBrush traits ─────────────────────────────────────────────

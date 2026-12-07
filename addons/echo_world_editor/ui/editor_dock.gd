@@ -674,12 +674,17 @@ func _on_brush_type_selected(index: int) -> void:
 	var option_button: OptionButton = get_node_or_null(BRUSH_TYPE_OPTION_BUTTON_PATH)
 	if option_button == null:
 		return
+	var brush_tool: BrushTool = tool_controller.get_tool("brush_tool") as BrushTool
+	if brush_tool == null:
+		return
+	var type_id: String = BrushTypeOptions.type_id_at(option_button, index)
+	if type_id != "":
+		brush_tool.set_custom_brush_type(type_id)
+		return
 	var brush_type: SemanticBrush.BrushType = BrushTypeOptions.brush_type_at(option_button, index)
 	if brush_type == SemanticBrush.BrushType.UNKNOWN:
 		return
-	var brush_tool: BrushTool = tool_controller.get_tool("brush_tool") as BrushTool
-	if brush_tool != null:
-		brush_tool.set_brush_type(brush_type)
+	brush_tool.set_brush_type(brush_type)
 
 
 ## Handle marker type selection for the next placed marker.
@@ -1097,9 +1102,15 @@ func _update_tool_button_states() -> void:
 			_populate_brush_type_options()
 			var brush_tool: BrushTool = tool_controller.get_tool("brush_tool") as BrushTool
 			if brush_tool != null:
-				var item_index: int = BrushTypeOptions.index_of(
-					option_button, brush_tool.current_brush_type
-				)
+				var item_index: int = -1
+				if brush_tool.current_custom_type_id != "":
+					item_index = BrushTypeOptions.index_of_type_id(
+						option_button, brush_tool.current_custom_type_id
+					)
+				else:
+					item_index = BrushTypeOptions.index_of(
+						option_button, brush_tool.current_brush_type
+					)
 				if item_index >= 0:
 					option_button.select(item_index)
 			option_button.show()

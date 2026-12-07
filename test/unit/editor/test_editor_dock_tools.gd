@@ -29,11 +29,13 @@ func test_dock_scene_loads() -> void:
 	assert_bool(scene is PackedScene).is_true()
 
 
-## The picker holds one item per registered descriptor.
+## The picker holds one item per registered built-in and custom descriptor.
 func test_populate_adds_every_registered_type() -> void:
-	var descriptors: Array[BrushDescriptor] = BrushRegistry.get_registry().get_all_descriptors()
+	var registry: BrushRegistry = BrushRegistry.get_registry()
+	var descriptors: Array[BrushDescriptor] = registry.get_all_descriptors()
+	var expected_count: int = descriptors.size() + registry.get_all_custom_descriptors().size()
 
-	assert_int(_option_button.item_count).is_equal(descriptors.size())
+	assert_int(_option_button.item_count).is_equal(expected_count)
 	for descriptor in descriptors:
 		assert_str(_option_button.get_item_text(
 			BrushTypeOptions.index_of(_option_button, descriptor.brush_type)
@@ -81,6 +83,39 @@ func test_index_of_unlisted_type_is_minus_one() -> void:
 	assert_int(BrushTypeOptions.index_of(
 		_option_button, SemanticBrush.BrushType.UNKNOWN
 	)).is_equal(-1)
+
+
+## Custom brushes are listed after the built-in types with their type id as
+## item metadata, so the selection handler can route them.
+func test_custom_brushes_listed_with_type_id_metadata() -> void:
+	BrushRegistry.get_registry().register_custom_brush(
+		"my.trap",
+		BrushDescriptor.new(
+			SemanticBrush.BrushType.CUSTOM,
+			"Trap",
+			BrushRegistry.CATEGORY_SPATIAL,
+			null,
+			"my.trap"
+		)
+	)
+	BrushTypeOptions.populate(_option_button)
+
+	var index: int = BrushTypeOptions.index_of_type_id(_option_button, "my.trap")
+	assert_int(index).is_greater_equal(0)
+	assert_str(_option_button.get_item_text(index)).is_equal("Trap")
+	assert_int(_option_button.get_item_id(index)).is_equal(SemanticBrush.BrushType.CUSTOM)
+	assert_str(BrushTypeOptions.type_id_at(_option_button, index)).is_equal("my.trap")
+
+
+## Built-in items carry no type id, and an unlisted id has no index.
+func test_built_in_items_have_no_type_id() -> void:
+	var platform_index: int = BrushTypeOptions.index_of(
+		_option_button, SemanticBrush.BrushType.PLATFORM
+	)
+
+	assert_str(BrushTypeOptions.type_id_at(_option_button, platform_index)).is_equal("")
+	assert_str(BrushTypeOptions.type_id_at(_option_button, -1)).is_equal("")
+	assert_int(BrushTypeOptions.index_of_type_id(_option_button, "missing")).is_equal(-1)
 
 
 ## The ids the dock passes to the controller match the tools' own ids.

@@ -25,6 +25,15 @@ func _check_brush(brush: SemanticBrush, context: RoomBakeContext) -> void:
 			)
 		)
 		return
+	if type == SemanticBrush.BrushType.CUSTOM and brush.get_custom_type_id() == "":
+		context.report.add_warning(
+			_create_issue(
+				BakeIssue.Severity.WARNING,
+				"BRUSH " + SemanticBrush.BrushType.keys()[type] + " has no custom type id",
+				brush.get_grid_position()
+			)
+		)
+		return
 
 	if not brush.is_grid_aligned():
 		context.report.add_error(

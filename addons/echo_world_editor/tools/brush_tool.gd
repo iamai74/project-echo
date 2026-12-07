@@ -16,6 +16,11 @@ extends Tool
 ## `preload()`); custom types resolve via `BrushDescriptor.brush_script`.
 var current_brush_type: SemanticBrush.BrushType = SemanticBrush.BrushType.PLATFORM
 
+## Selected custom brush `type_id`, or `""` when a built-in enum type is
+## selected. When set, placement resolves the script and display name through
+## the `BrushRegistry` custom descriptors and stamps the id on the new brush.
+var current_custom_type_id: String = ""
+
 ## Transient reference to the active tool context.
 var _context: ToolContext = null
 
@@ -56,6 +61,11 @@ func get_brush_type() -> SemanticBrush.BrushType:
 	return current_brush_type
 
 
+## Return the selected custom brush `type_id`, or `""` for built-in types.
+func get_custom_brush_type_id() -> String:
+	return current_custom_type_id
+
+
 ## Store the context reference on activation, enable placement, and cache the
 ## brush fill color and size for preview drawing.
 func enter(context: ToolContext) -> void:
@@ -80,6 +90,28 @@ func get_name() -> String:
 ## brushes are never modified.
 func set_brush_type(type: SemanticBrush.BrushType) -> void:
 	current_brush_type = type
+	current_custom_type_id = ""
+	_cache_brush_preview()
+
+
+## Select a custom brush registered by `type_id`.
+##
+## Resolves the descriptor through `BrushRegistry.get_descriptor_by_type_id()`
+## and adopts its brush type (normally `BrushType.CUSTOM`). Unknown ids are
+## rejected with a warning so the current selection is never silently lost.
+func set_custom_brush_type(type_id: String) -> void:
+	var trimmed_id := type_id.strip_edges()
+	if trimmed_id.is_empty():
+		push_warning("[BrushTool] Cannot select a custom brush with an empty type_id.")
+		return
+	var descriptor: BrushDescriptor = BrushRegistry.get_registry().get_descriptor_by_type_id(
+		trimmed_id
+	)
+	if descriptor == null:
+		push_warning("[BrushTool] No custom brush registered for type_id '%s'." % trimmed_id)
+		return
+	current_custom_type_id = trimmed_id
+	current_brush_type = descriptor.brush_type
 	_cache_brush_preview()
 
 
@@ -93,6 +125,25 @@ func can_create(type: SemanticBrush.BrushType) -> bool:
 		return false
 	var descriptor: BrushDescriptor = BrushRegistry.get_registry().get_descriptor(type)
 	return descriptor != null and descriptor.can_create
+
+
+## Return whether the custom brush registered for `type_id` can be created.
+##
+## Requires a registered descriptor, `can_create == true`, and an instantiable
+## `brush_script`.
+func can_create_custom(type_id: String) -> bool:
+	var descriptor := _get_custom_descriptor(type_id)
+	if descriptor == null or not descriptor.can_create:
+		return false
+	return get_brush_script_by_type_id(type_id) != null
+
+
+## Return whether the currently selected brush (enum type or custom id) can be
+## created.
+func can_create_current() -> bool:
+	if current_custom_type_id != "":
+		return can_create_custom(current_custom_type_id)
+	return can_create(current_brush_type)
 
 
 ## Handle editor input events.
@@ -174,8 +225,8 @@ func _handle_left_click(mouse_event: InputEventMouseButton) -> bool:
 	if _context == null or not _is_placing:
 		return false
 
-	if not can_create(current_brush_type):
-		push_warning("[BrushTool] Brush type %s cannot be created." % [current_brush_type])
+	if not can_create_current():
+		push_warning("[BrushTool] Brush %s cannot be created." % [_get_current_brush_name()])
 		return true
 
 	if _context.editor_interface == null or _context.edited_scene_root == null:
@@ -186,12 +237,11 @@ func _handle_left_click(mouse_event: InputEventMouseButton) -> bool:
 		return false
 	var world_position: Vector2 = mouse_world
 
-	var brush_script: Script = get_brush_script(current_brush_type)
-	if brush_script == null:
-		push_warning("[BrushTool] No script mapping for brush type %s." % [current_brush_type])
+	var brush := _create_brush_instance()
+	if brush == null:
+		push_warning("[BrushTool] No script mapping for brush %s." % [_get_current_brush_name()])
 		return true
 
-	var brush: Node = brush_script.new()
 	brush.position = _snap_position(world_position)
 	_register_brush_creation(brush)
 	notify_edited()
@@ -236,16 +286,58 @@ func _update_world_mouse_position() -> void:
 ## temporary brush instance. Used on tool activation and when the brush type
 ## changes so that `draw_over_viewport()` does not instantiate nodes per frame.
 func _cache_brush_preview() -> void:
-	var brush_script: Script = get_brush_script(current_brush_type)
-	if brush_script == null:
+	var brush := _create_brush_instance()
+	if brush == null:
 		_preview_fill_color = Color(1.0, 1.0, 1.0, 0.5)
 		_preview_brush_size = Vector2i.ONE
 		return
 
-	var brush: SemanticBrush = brush_script.new()
 	_preview_fill_color = brush.get_fill_color()
 	_preview_brush_size = brush.size
 	brush.free()
+
+
+## Resolve and instantiate the currently selected brush, stamping the custom
+## `type_id` when one is selected.
+##
+## Returns `null` when the selection has no instantiable `SemanticBrush` script.
+func _create_brush_instance() -> SemanticBrush:
+	var brush_script := _get_current_brush_script()
+	if brush_script == null:
+		return null
+	var brush: SemanticBrush = brush_script.new() as SemanticBrush
+	if brush == null:
+		push_warning(
+			"[BrushTool] Script for brush %s does not extend SemanticBrush."
+			% [_get_current_brush_name()]
+		)
+		return null
+	if current_custom_type_id != "":
+		brush.custom_type_id = current_custom_type_id
+	return brush
+
+
+## Return the script for the current selection, preferring the custom id.
+func _get_current_brush_script() -> Script:
+	if current_custom_type_id != "":
+		return get_brush_script_by_type_id(current_custom_type_id)
+	return get_brush_script(current_brush_type)
+
+
+## Return the custom descriptor for `type_id`, or `null` when unregistered.
+func _get_custom_descriptor(type_id: String) -> BrushDescriptor:
+	return BrushRegistry.get_registry().get_descriptor_by_type_id(type_id)
+
+
+## Return the display name used for the current selection in undo actions and
+## warnings.
+func _get_current_brush_name() -> String:
+	if current_custom_type_id != "":
+		var descriptor := _get_custom_descriptor(current_custom_type_id)
+		if descriptor != null:
+			return descriptor.display_name
+		return current_custom_type_id
+	return get_brush_type_name(current_brush_type)
 
 
 ## Snap a world-space position to the grid when snap is enabled.
@@ -300,7 +392,7 @@ func _register_brush_creation(brush: Node) -> void:
 		brush.owner = root
 		return
 
-	undo_redo.create_action("Place " + get_brush_type_name(current_brush_type))
+	undo_redo.create_action("Place " + _get_current_brush_name())
 	undo_redo.add_do_method(root, "add_child", brush)
 	undo_redo.add_do_method(brush, "set_owner", root)
 	undo_redo.add_do_reference(brush)
@@ -318,10 +410,18 @@ func get_brush_type_name(type: SemanticBrush.BrushType) -> String:
 
 ## Return the concrete `Script` for a brush type.
 ##
-## A registered `BrushDescriptor.brush_script` takes precedence, so a host can
-## replace any type with a custom brush. Without a registered script, the
-## built-in types resolve via the addon's `class_name` map. Returns `null` when
-## the type has no script or the registered script cannot be instantiated.
+## Resolution is descriptor-first: when a `BrushDescriptor` is registered for
+## the type and its `brush_script` is set and instantiable, that script is
+## returned. This lets a host replace any built-in type or provide a script
+## for a custom `CUSTOM` type without modifying addon source.
+##
+## Otherwise — no registered script, or a registered script that cannot be
+## instantiated (a warning is pushed in that case) — the built-in
+## `_get_builtin_brush_script()` map is consulted. Returns `null` when the
+## type has no script at all, e.g. `UNKNOWN` or an unregistered `CUSTOM` type.
+##
+## This lookup is keyed by the enum only; custom brushes registered by
+## `type_id` resolve through `get_brush_script_by_type_id()` instead.
 ##
 ## Public for headless testing: the mapping is the only part of placement that
 ## can be checked without an editor viewport.
@@ -331,10 +431,26 @@ func get_brush_script(type: SemanticBrush.BrushType) -> Script:
 		if descriptor.brush_script.can_instantiate():
 			return descriptor.brush_script
 		push_warning(
-			"[BrushTool] Registered brush script for type %s is not instantiable." % [type]
+			"[BrushTool] Registered brush script for type %s is not instantiable; falling back to the built-in mapping." % [type]
 		)
-		return null
 	return _get_builtin_brush_script(type)
+
+
+## Return the script registered for a custom brush `type_id`, or `null`.
+##
+## Custom ids never fall back to the built-in map: an unregistered id or a
+## descriptor without an instantiable `brush_script` is not creatable.
+func get_brush_script_by_type_id(type_id: String) -> Script:
+	var descriptor := _get_custom_descriptor(type_id)
+	if descriptor == null or descriptor.brush_script == null:
+		return null
+	if descriptor.brush_script.can_instantiate():
+		return descriptor.brush_script
+	push_warning(
+		"[BrushTool] Registered brush script for type_id '%s' is not instantiable."
+		% type_id.strip_edges()
+	)
+	return null
 
 
 ## Return the addon's built-in brush script for a built-in type, or `null`.

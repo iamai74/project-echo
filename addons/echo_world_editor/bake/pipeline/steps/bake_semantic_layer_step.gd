@@ -19,14 +19,29 @@ func get_display_name() -> String:
 
 func run(context: RoomBakeContext) -> RoomBakeContext:
 	_current_context = context
-	var registry_brush_types = _registry.get_types()
-	for type in registry_brush_types:
-		var processor = _registry.get_processor(type)
-		var brushes = context.brushes.get_brushes(type)
+	var brushes_by_key: Dictionary = {}
+	for brush in context.brushes.get_all_brushes():
+		var key := _get_effective_key(brush)
+		if !brushes_by_key.has(key):
+			brushes_by_key[key] = []
+		brushes_by_key[key].append(brush)
+	for key in brushes_by_key:
+		var brushes: Array[SemanticBrush] = []
+		brushes.assign(brushes_by_key[key])
+		var processor := _registry.get_processor_for_brush(brushes[0])
+		if processor == null:
+			continue
 		processor.issue_found.connect(_on_processor_issue)
 		processor.execute(brushes, context.semantic_data)
 		processor.issue_found.disconnect(_on_processor_issue)
 	return context
+
+
+func _get_effective_key(brush: SemanticBrush) -> Variant:
+	var custom_type_id := brush.get_custom_type_id()
+	if custom_type_id != "":
+		return custom_type_id
+	return brush.get_brush_type()
 
 
 func _on_processor_issue(issue: BakeIssue) -> void:
