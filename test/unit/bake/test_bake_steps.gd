@@ -4,6 +4,14 @@
 extends GdUnitTestSuite
 
 
+func before_test() -> void:
+	_clear_host_theme_config()
+
+
+func after_test() -> void:
+	_clear_host_theme_config()
+
+
 # ── CollectBrushesStep ─────────────────────────────────────────────
 
 func test_collect_brushes_step_delegates_to_collector() -> void:
@@ -244,7 +252,57 @@ func test_apply_default_theme_step_warns_and_skips_when_path_empty_and_applyer_u
 	assert_bool(context.report.is_has_saverity(BakeIssue.Severity.WARNING)).is_true()
 
 
+func test_apply_default_theme_step_reads_host_config_at_run_time() -> void:
+	# Build the step before the host config is populated, as the default
+	# pipeline does during plugin startup.
+	var step = ApplyDefaultThemeStep.new()
+	var context = _make_empty_context()
+	context.runtime_room = auto_free(Node2D.new())
+	context.runtime_room_data = auto_free(RoomData.new())
+
+	var received: Dictionary = {}
+	ThemeStepConfig.default_theme_path = "res://test/host_theme.tres"
+	ThemeStepConfig.theme_applyer = func(room: Node, theme_path: String, room_data: RoomData) -> void:
+		received["room"] = room
+		received["theme_path"] = theme_path
+		received["room_data"] = room_data
+
+	step.run(context)
+
+	assert_str(step.default_theme_path).is_equal("")
+	assert_str(received.get("theme_path", "")).is_equal("res://test/host_theme.tres")
+	assert_object(received.get("room")).is_equal(context.runtime_room)
+	assert_object(received.get("room_data")).is_equal(context.runtime_room_data)
+	assert_bool(context.report.is_has_issues()).is_false()
+
+
+func test_apply_default_theme_step_explicit_config_wins_over_host_config() -> void:
+	ThemeStepConfig.default_theme_path = "res://test/host_theme.tres"
+	ThemeStepConfig.theme_applyer = func(_room: Node, _theme_path: String, _data: RoomData) -> void:
+		pass
+
+	var step = ApplyDefaultThemeStep.new()
+	step.default_theme_path = "res://test/step_theme.tres"
+	var context = _make_empty_context()
+	context.runtime_room = auto_free(Node2D.new())
+	context.runtime_room_data = auto_free(RoomData.new())
+
+	var received: Dictionary = {}
+	step.theme_applyer = func(room: Node, theme_path: String, room_data: RoomData) -> void:
+		received["theme_path"] = theme_path
+
+	step.run(context)
+
+	assert_str(received.get("theme_path", "")).is_equal("res://test/step_theme.tres")
+	assert_bool(context.report.is_has_issues()).is_false()
+
+
 # ── Helpers ───────────────────────────────────────────────────────
+
+func _clear_host_theme_config() -> void:
+	ThemeStepConfig.default_theme_path = ""
+	ThemeStepConfig.theme_applyer = Callable()
+
 
 func _make_empty_context() -> RoomBakeContext:
 	var context = RoomBakeContext.new()

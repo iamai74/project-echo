@@ -1,3 +1,12 @@
+## 2026-12-08
+
+- Implemented Stage S4 (Project Echo migration) of the addon isolation plan:
+  - added `scripts/editor/echo_world_editor_bootstrap.gd` and `scripts/editor/plugin.cfg`, enabled in `project.godot` after `echo_world_editor`; the host bootstrapper injects `WorldSettings.tile_size` through `EditorConfig.set_cell_size()`, re-applies the shared config to the dock, supplies the host theme path/applyer, and keeps a no-op extension registration point
+  - added addon-owned `configuration/theme_step_config.gd`; the host writes `theme_applyer` and `default_theme_path` once and clears them on exit, so the addon stays free of host references
+  - review fixes: `ApplyDefaultThemeStep` now resolves the host theme config at run time instead of construction time, so the default pipeline built during plugin startup receives the theme; the bootstrapper now finds the addon plugin where Godot actually puts editor plugins (children of `EditorNode`), refreshes the dock cell-size label after injection, guards a missing `world_settings.tres`, and clears the theme callable on exit
+- Verified: `godot --headless --editor --quit` clean with no bootstrap warning and the probe `found=true cell=32 theme=res://resources/themes/default/default_theme.tres applyer=true dock=true`; full GdUnit4 suite 1354 cases green (0 errors, 0 failures, 23 skipped); `gdlint` clean for the changed addon, host and test files.
+- Updated `docs/world_editor/architecture/Addon_Isolation_Implementation_Plan.md`, `docs/world_editor/architecture/Addon_Extension_Architecture.md` and `docs/world_editor/World Editor Architecture.md`.
+
 ## 2026-12-07
 
 - Implemented Stage S3 (validator, bake step and processor extension APIs) of the addon isolation plan:

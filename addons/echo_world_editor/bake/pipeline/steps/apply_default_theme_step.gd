@@ -1,6 +1,10 @@
 class_name ApplyDefaultThemeStep
 extends BakeStep
 
+const ThemeStepConfigScript = preload(
+	"res://addons/echo_world_editor/configuration/theme_step_config.gd"
+)
+
 # Host theme path. The addon ships no default host path; the host injects a
 # path and a theme_applyer hook to configure theme application.
 @export var default_theme_path: String = ""
@@ -35,22 +39,41 @@ func run(context: RoomBakeContext) -> RoomBakeContext:
 		))
 		return context
 
-	if default_theme_path.is_empty():
+	var theme_path := _resolve_theme_path()
+	if theme_path.is_empty():
 		context.report.add_warning(_warning(
 			BakeIssue.IssueType.UNKNOWN,
 			"No default theme path configured; skipping theme application"
 		))
 		return context
 
-	if not theme_applyer.is_valid():
+	var applyer := _resolve_theme_applyer()
+	if not applyer.is_valid():
 		context.report.add_warning(_warning(
 			BakeIssue.IssueType.UNKNOWN,
 			"Theme applyer is not configured; skipping theme application"
 		))
 		return context
 
-	theme_applyer.call(context.runtime_room, default_theme_path, context.runtime_room_data)
+	applyer.call(context.runtime_room, theme_path, context.runtime_room_data)
 	return context
+
+
+## Resolve the theme path from the step field or, when it is empty, from the
+## host-injected static config.
+##
+## Resolving at run time, not construction time, keeps the host fallback valid
+## for steps the default pipeline built before the host bootstrapper ran.
+func _resolve_theme_path() -> String:
+	if not default_theme_path.is_empty():
+		return default_theme_path
+	return ThemeStepConfigScript.default_theme_path
+
+
+func _resolve_theme_applyer() -> Callable:
+	if theme_applyer.is_valid():
+		return theme_applyer
+	return ThemeStepConfigScript.theme_applyer
 
 
 func _error(issue_type: BakeIssue.IssueType, message: String) -> BakeIssue:
