@@ -1,3 +1,4 @@
+# gdlint:ignore=max-public-methods
 ## WeaponComponent unit tests.
 ## Covers: attack start and rejection, missing attack definitions, phase progression,
 ## timer accumulation, hitbox activation/sizing/mirroring, signals and interruption.
@@ -169,6 +170,29 @@ func test_phase_progression_reaches_idle_after_recovery() -> void:
 	assert_bool(weapon.is_attacking()).is_false()
 
 
+func test_fuzz_physics_process_phase_bounds(
+	fuzzer_delta := Fuzzers.rangei(0, 1000), _fuzzer_iterations := 50, _fuzzer_seed := 1234
+) -> void:
+	var valid_phases := [
+		WeaponComponent.AttackPhase.IDLE,
+		WeaponComponent.AttackPhase.STARTUP,
+		WeaponComponent.AttackPhase.ACTIVE,
+		WeaponComponent.AttackPhase.RECOVERY,
+	]
+	for _step in 10:
+		# Restart when idle so the fuzzer keeps exercising phase transitions
+		# instead of only the idle early return.
+		if weapon.can_attack():
+			weapon.start_attack(AttackType.Type.LIGHT)
+		var delta := fuzzer_delta.next_value() / 1000.0
+		weapon._physics_process(delta)
+		assert_int(weapon._phase).is_in(valid_phases)
+		assert_bool(weapon.can_attack()).is_equal(weapon._phase == WeaponComponent.AttackPhase.IDLE)
+		assert_bool(weapon.is_attacking()).is_equal(
+			weapon._phase != WeaponComponent.AttackPhase.IDLE
+		)
+
+
 # --- Hitbox behaviour ---
 
 func test_hitbox_activates_only_during_active_phase() -> void:
@@ -261,3 +285,59 @@ func test_interrupt_attack_when_idle_is_noop() -> void:
 	assert_int(weapon._phase).is_equal(WeaponComponent.AttackPhase.IDLE)
 	assert_bool(weapon.can_attack()).is_true()
 	assert_bool(weapon.is_attacking()).is_false()
+
+
+# --- Hitbox spy/mock verification ---
+
+func test_hitbox_activate_called_with_attack_data_when_entering_active() -> void:
+	var hitbox_spy = spy(hitbox)
+	weapon.hitbox = hitbox_spy
+
+	_advance_to_active()
+
+	verify(hitbox_spy, 1).activate(any_class(AttackData))
+	verify_no_more_interactions(hitbox_spy)
+
+
+func test_hitbox_activate_called_with_attack_data_on_recovery() -> void:
+	var hitbox_spy = spy(hitbox)
+	weapon.hitbox = hitbox_spy
+
+	_advance_to_recovery()
+
+	verify(hitbox_spy, 1).activate(any_class(AttackData))
+	verify(hitbox_spy, 1).deactivate()
+	verify_no_more_interactions(hitbox_spy)
+
+
+func test_hitbox_deactivate_called_on_interrupt() -> void:
+	var hitbox_spy = spy(hitbox)
+	weapon.hitbox = hitbox_spy
+
+	_advance_to_active()
+	weapon.interrupt_attack()
+
+	verify(hitbox_spy, 1).activate(any_class(AttackData))
+	verify(hitbox_spy, 1).deactivate()
+	verify_no_more_interactions(hitbox_spy)
+
+
+func test_hitbox_deactivate_called_on_attack_finish() -> void:
+	var hitbox_spy = spy(hitbox)
+	weapon.hitbox = hitbox_spy
+
+	_advance_to_idle()
+
+	verify(hitbox_spy, 1).activate(any_class(AttackData))
+	verify(hitbox_spy, 2).deactivate()
+	verify_no_more_interactions(hitbox_spy)
+
+
+func test_hitbox_activate_called_with_exact_attack_data() -> void:
+	var hitbox_spy = spy(hitbox)
+	weapon.hitbox = hitbox_spy
+
+	_advance_to_active()
+
+	verify(hitbox_spy, 1).activate(weapon._current_attack_data)
+	verify_no_more_interactions(hitbox_spy)

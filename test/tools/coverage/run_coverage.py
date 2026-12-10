@@ -29,6 +29,11 @@ import instrumenter  # noqa: E402
 import report as coverage_report  # noqa: E402
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
+# `addons/echo_world_editor/` is tracked project source: the world authoring,
+# bake and semantic code was moved there by the addon isolation. Other addons
+# are third-party dependencies and stay out of scope. `debug/` is prototype
+# scaffolding, not production code, and is not measured.
+SOURCE_ROOTS = ("scripts", "autoload", "addons/echo_world_editor")
 COPY_IGNORE = shutil.ignore_patterns(
     ".git",
     ".godot",
@@ -109,7 +114,7 @@ def godot_version(godot: str) -> str:
 
 def source_files(project: Path) -> list[Path]:
     files: list[Path] = []
-    for relative_dir in ("scripts", "autoload", "debug/scripts"):
+    for relative_dir in SOURCE_ROOTS:
         root = project.joinpath(*relative_dir.split("/"))
         if not root.exists():
             continue

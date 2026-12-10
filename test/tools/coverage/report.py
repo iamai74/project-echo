@@ -13,33 +13,44 @@ AREA_NAMES = (
     "World / bake / semantic",
     "Core gameplay",
     "Actors",
-    "Debug scripts",
+    "Editor tooling",
     "Other",
 )
 
 OVERALL_DROP_LIMIT = 0.5
 FILE_REGRESSION_FLOOR = 80.0
 
-EXCLUDED_FILES = (
-    ("scripts/world/debug/", "Debug driver"),
-    ("scripts/theme/debug/", "Debug driver"),
-    ("debug/scripts/", "Debug (informational)"),
+# Editor-only code is measured for continuity but excluded from the target:
+# it is not loaded during a headless test run. The world authoring/bake/semantic
+# code lives in the project-owned addon after the addon isolation.
+EDITOR_ONLY_PREFIXES = (
+    "scripts/editor/",
+    "addons/echo_world_editor/plugin.gd",
+    "addons/echo_world_editor/tools/",
+    "addons/echo_world_editor/ui/",
+    "addons/echo_world_editor/configuration/",
+    "addons/echo_world_editor/context/",
 )
 
 
+def _matches_prefix(path: str, prefixes: tuple[str, ...]) -> bool:
+    return any(path.startswith(prefix) for prefix in prefixes)
+
+
 def exclusion_for(path: str) -> str | None:
-    for prefix, reason in EXCLUDED_FILES:
-        if path.startswith(prefix):
-            return reason
+    if _matches_prefix(path, EDITOR_ONLY_PREFIXES):
+        return "Editor-only"
     return None
 
 
 def area_for(path: str) -> str:
+    if _matches_prefix(path, EDITOR_ONLY_PREFIXES):
+        return "Editor tooling"
     if path.startswith("scripts/state_machine/"):
         return "State machine"
     if path.startswith("scripts/theme/"):
         return "Theme"
-    if path.startswith("scripts/world/"):
+    if path.startswith("scripts/world/") or path.startswith("addons/echo_world_editor/"):
         return "World / bake / semantic"
     if path.startswith("scripts/core/"):
         return "Core gameplay"
@@ -47,8 +58,6 @@ def area_for(path: str) -> str:
         return "Actors"
     if path == "autoload/world.gd":
         return "World / bake / semantic"
-    if path.startswith("debug/scripts/"):
-        return "Debug scripts"
     return "Other"
 
 
@@ -220,7 +229,8 @@ def evaluate_gate(
                     "scope": baseline_file["path"],
                     "baseline": baseline_file["percent"],
                     "current": None,
-                    "message": "File is above the regression floor but no longer reported.",
+                    "message": f"{baseline_file['path']} is above the regression floor "
+                    "but is no longer reported.",
                 }
             )
             continue
@@ -457,7 +467,7 @@ def write_html(path: Path, report: dict) -> None:
   <p class="muted">Measured across all {totals['files']} source files:
      {totals['covered']} / {totals['statements']} statements
      ({totals['percent']:.1f}%). Targets exclude
-     {target.get('excluded_files', 0)} debug files and
+     {target.get('excluded_files', 0)} excluded files and
      {target.get('excluded_statements', 0)} statements.</p>
 
   <h2>Gate</h2>

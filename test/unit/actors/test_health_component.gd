@@ -101,12 +101,16 @@ func test_heal_clamps_to_max_health() -> void:
 	assert_int(health.current_health).is_equal(100)
 
 
-func test_get_health_percentage_logic(current_health: int, max_health: int, expected_percentage: float, _test_parameters := [
-	[100, 100, 1.0],
-	[50, 100, 0.5],
-	[0, 100, 0.0],
-	[0, 0, 0.0]
-]) -> void:
+func test_get_health_percentage_logic(
+	current_health: int,
+	max_health: int,
+	expected_percentage: float,
+	_test_parameters := [
+		[100, 100, 1.0],
+		[50, 100, 0.5],
+		[0, 100, 0.0],
+		[0, 0, 0.0]
+	]) -> void:
 	health.current_health = current_health
 	health.max_health = max_health
 	assert_float(health.get_health_percentage()).is_equal(expected_percentage)
@@ -167,5 +171,30 @@ func test_fuzz_damage_and_heal_invariants(
 	health.heal(heal_amount)
 	if heal_amount <= 0:
 		assert_int(health.current_health).is_equal(health_before_heal)
+	assert_int(health.current_health).is_between(0, health.max_health)
+	assert_bool(health.is_alive()).is_equal(health.current_health > 0)
+
+
+func test_fuzz_clamping_invariants(
+	fuzzer_damage := Fuzzers.rangei(-1000, 1000),
+	fuzzer_heal := Fuzzers.rangei(-1000, 1000),
+	fuzzer_max_health := Fuzzers.rangei(0, 200),
+	_fuzzer_iterations := 50,
+	_fuzzer_seed := 1234) -> void:
+	health.current_health = 100
+	health.max_health = 100
+
+	var damage: int = fuzzer_damage.next_value()
+	health.take_damage(AttackData.new(damage))
+	assert_int(health.current_health).is_between(0, health.max_health)
+	assert_bool(health.is_alive()).is_equal(health.current_health > 0)
+
+	var heal_amount: int = fuzzer_heal.next_value()
+	health.heal(heal_amount)
+	assert_int(health.current_health).is_between(0, health.max_health)
+	assert_bool(health.is_alive()).is_equal(health.current_health > 0)
+
+	var new_max_health: int = fuzzer_max_health.next_value()
+	health.set_max_health(new_max_health)
 	assert_int(health.current_health).is_between(0, health.max_health)
 	assert_bool(health.is_alive()).is_equal(health.current_health > 0)

@@ -1,3 +1,13 @@
+## 2026-12-10
+
+- Fixed the coverage runner after the addon isolation: `addons/echo_world_editor/` is now measured (it holds the moved world authoring, bake and semantic code), instead of being silently dropped from the report and gate.
+- Editor-only code (`scripts/editor/`, the addon plugin entry point and its tools/UI/configuration/context) is reported but excluded from the target percentage; stale `scripts/world/debug/` exclusion rules were removed. Gate messages now name the missing file.
+- `debug/` is now fully out of coverage scope: its scripts are no longer instrumented or reported, and the debug area/exclusion rules were removed.
+- Refreshed the local baseline from a green suite; verified `python3 test/tools/coverage/run_coverage.py --enforce-gate` passes at 2099 / 2221 target statements (94.5%).
+- Updated `test/tools/README.md` for the new scope, policy and baseline.
+- Review fixes: corrected the excluded-file counts and the `debug/scripts/actors/` path in `test/tools/README.md`; aligned the test improvement plan's baseline figures, feature usage and per-step status with the implemented steps; indexed the plan in `docs/README.md`; kept the touched test files `gdlint` clean.
+- Resolved test improvement plan Step 8 (custom fuzzer review): built-in GdUnit4 fuzzers are sufficient for the current suite — the only fuzzer tests fuzz integer or `Vector2` domains, and enums (`AttackType`, `BrushType`, `MarkerType`) and layer/mask pairs appear only as fixed values, never as fuzzed inputs; no custom `Fuzzer` subclass was added. Recorded in `docs/testing/TEST_IMPROVEMENT_PLAN.md`; full suite re-run green (1364 cases, 0 errors, 0 failures, 23 skipped).
+
 ## 2026-12-08
 
 - Implemented Stage S4 (Project Echo migration) of the addon isolation plan:
