@@ -166,6 +166,46 @@ func test_utility_methods_return_correct_values() -> void:
 	assert_bool(hurtbox.can_receive_hit()).is_true()
 
 
+func test_is_touching_wall_delegates_to_is_on_wall() -> void:
+	# No wall in the test scene: is_on_wall() is false, so is_touching_wall() is too.
+	assert_bool(actor.is_touching_wall()).is_equal(actor.is_on_wall())
+	assert_bool(actor.is_touching_wall()).is_false()
+
+
+func test_is_touching_wall_returns_true_when_pressed_against_wall() -> void:
+	var wall: StaticBody2D = auto_free(StaticBody2D.new())
+	wall.name = "Wall"
+	var wall_shape := CollisionShape2D.new()
+	wall_shape.name = "CollisionShape2D"
+	wall_shape.shape = RectangleShape2D.new()
+	wall_shape.shape.size = Vector2(1.0, 10.0)
+	wall.add_child(wall_shape)
+	wall.position = Vector2(-1.0, 0.0)
+	add_child(wall)
+
+	# The actor has no body collision shape in the fixture; add one so
+	# move_and_slide() can register wall contact.
+	var body_shape := CollisionShape2D.new()
+	body_shape.name = "CollisionShape2D"
+	body_shape.shape = RectangleShape2D.new()
+	body_shape.shape.size = Vector2(1.0, 1.0)
+	actor.add_child(body_shape)
+
+	actor.velocity = Vector2(-100.0, 0.0)
+	actor.move_and_slide()
+
+	assert_bool(actor.is_on_wall()).is_true()
+	assert_bool(actor.is_touching_wall()).is_true()
+
+
+# --- Death ---
+
+
+func test_die_queues_actor_for_deletion() -> void:
+	actor.die()
+	assert_bool(actor.is_queued_for_deletion()).is_true()
+
+
 # --- Knockback and Damage ---
 
 

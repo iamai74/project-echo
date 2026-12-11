@@ -95,3 +95,39 @@ func test_run_returns_same_context() -> void:
 	var returned = builder.run(context)
 	
 	assert_object(returned).is_equal(context)
+
+
+func test_run_prints_errors_and_stops_when_step_cannot_run_with_errors() -> void:
+	var step1 = MockBuildStep.new(&"step1")
+	var step2 = MockBuildStep.new(&"step2")
+	step2.set_can_run_with_errors(false)
+
+	var steps: Array[BuildStep] = [step1, step2]
+	var builder = ThemeBuilder.new()
+	builder._steps = steps
+
+	var context = _make_context()
+	builder.run(context)
+
+	assert_int(step1.get_run_count()).is_equal(1)
+	assert_int(step2.get_run_count()).is_zero()
+
+
+func test_print_errors_with_null_report() -> void:
+	var builder = ThemeBuilder.new()
+	var context = ThemeBuildContext.new()
+	context.theme_name = "test_theme"
+	context.report = null
+
+	builder._print_errors(context)
+
+	assert_object(context).is_not_null()
+
+
+func test_print_errors_with_report_without_issues() -> void:
+	var builder = ThemeBuilder.new()
+	var context = _make_context()
+
+	builder._print_errors(context)
+
+	assert_bool(context.report.has_issues()).is_false()

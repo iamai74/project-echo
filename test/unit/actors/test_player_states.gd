@@ -239,3 +239,15 @@ func test_jump_attack_starts_air_attack_and_waits_for_ground() -> void:
 	_command().move_direction = 0.0
 	jump_attack.physics_update(0.0)
 	assert_str(player.state_machine.current_state.name).is_equal("Idle")
+
+
+func test_jump_attack_finishes_into_move_when_grounded_and_moving() -> void:
+	player.state_machine.change_state("JumpAttack")
+	var jump_attack := _state("JumpAttack")
+
+	player.attack_finished = true
+	player.grounded = true
+	_command().move_direction = 0.5
+	jump_attack.physics_update(0.0)
+
+	assert_str(player.state_machine.current_state.name).is_equal("Move")

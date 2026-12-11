@@ -167,6 +167,11 @@ func test_volume_brush_reports_type() -> void:
 	assert_int(brush.get_brush_type()).is_equal(SemanticBrush.BrushType.UNKNOWN)
 
 
+func test_volume_brush_fill_color_is_white() -> void:
+	var brush = auto_free(VolumeBrush.new())
+	assert_that(brush.get_fill_color()).is_equal(Color.WHITE)
+
+
 # ── Base SemanticBrush type error ────────────────────────────────────
 
 

@@ -1,7 +1,7 @@
 ## ThemeApplyer unit tests.
 ## Covers: _select_key mapping, _get_pack_array mapping, apply() success path with the
-## theme fixture and real default theme, empty-pack skip, missing TileMapLayer error,
-## and unloadable TileSet error.
+## theme fixture and real default theme, empty platform/background/wall pack skips,
+## missing or non-TileMapLayer Tiles errors, and unloadable TileSet error.
 extends GdUnitTestSuite
 
 const FIXTURE_PATH := "res://test/fixtures/theme_apply_fixture.tscn"
@@ -174,6 +174,83 @@ func test_apply_skips_cell_with_empty_pack() -> void:
 	assert_int(tiles.get_cell_source_id(empty_pack_cell.position)).is_equal(INVALID_CELL)
 	assert_vector(tiles.get_cell_atlas_coords(empty_pack_cell.position)).is_equal(Vector2i(-1, -1))
 	_assert_cell_in_pack(tiles, populated_pack_cell.position, _pack_ids_for(theme.platforms, populated_pack_cell))
+
+
+func test_apply_skips_background_cells_with_empty_background() -> void:
+	var room := _build_room()
+	var tiles := room.get_node("Semantic/Tiles") as TileMapLayer
+
+	var theme := ThemeInfo.new()
+	theme.tileset = (load(HOST_DEFAULT_THEME_PATH) as ThemeInfo).tileset
+	var empty_background: Array[TileId] = []
+	theme.background = empty_background
+	theme.platforms = TilePack.new()
+	theme.walls = TilePack.new()
+
+	var room_data := RoomData.new()
+
+	var background_cell := BackgroundCell.new()
+	background_cell.position = Vector2i(0, 0)
+	room_data.background.append(background_cell)
+
+	# With an empty background pack, _index returns -1 and the cell is skipped.
+	assert_error(func() -> void: applyer.apply(room, theme, room_data)).is_success()
+
+	assert_int(tiles.get_cell_source_id(background_cell.position)).is_equal(INVALID_CELL)
+	assert_vector(tiles.get_cell_atlas_coords(background_cell.position)).is_equal(Vector2i(-1, -1))
+
+
+func test_apply_skips_wall_cells_with_empty_wall_pack() -> void:
+	var room := _build_room()
+	var tiles := room.get_node("Semantic/Tiles") as TileMapLayer
+
+	var theme := ThemeInfo.new()
+	theme.tileset = (load(HOST_DEFAULT_THEME_PATH) as ThemeInfo).tileset
+	theme.walls = TilePack.new()
+
+	var room_data := RoomData.new()
+
+	# FULL/NO maps to the empty "full" pack, so _index returns -1 and the cell is skipped.
+	var wall_cell := _make_cell(Vector2i(0, 0), CellShape.Value.FULL, CellCorner.Value.NO)
+	room_data.walls.append(wall_cell)
+
+	assert_error(func() -> void: applyer.apply(room, theme, room_data)).is_success()
+
+	assert_int(tiles.get_cell_source_id(wall_cell.position)).is_equal(INVALID_CELL)
+	assert_vector(tiles.get_cell_atlas_coords(wall_cell.position)).is_equal(Vector2i(-1, -1))
+
+
+func test_apply_pushes_error_when_tiles_missing() -> void:
+	var room_node = auto_free(Node2D.new())
+	var semantic := Node2D.new()
+	semantic.name = "Semantic"
+	room_node.add_child(semantic)
+
+	var theme = ThemeInfo.new()
+	var room_data = RoomData.new()
+
+	# Semantic exists but has no Tiles child, so _find_tile_map returns null.
+	# The apply method pushes an error and returns early.
+	assert_error(func() -> void: applyer.apply(room_node, theme, room_data)) \
+		.is_push_error("ThemeApplyer: TileMapLayer not found")
+
+
+func test_apply_pushes_error_when_tiles_is_not_tile_map_layer() -> void:
+	var room_node = auto_free(Node2D.new())
+	var semantic := Node2D.new()
+	semantic.name = "Semantic"
+	room_node.add_child(semantic)
+	var tiles := Node2D.new()
+	tiles.name = "Tiles"
+	semantic.add_child(tiles)
+
+	var theme = ThemeInfo.new()
+	var room_data = RoomData.new()
+
+	# Tiles exists but is not a TileMapLayer, so _find_tile_map returns null.
+	# The apply method pushes an error and returns early.
+	assert_error(func() -> void: applyer.apply(room_node, theme, room_data)) \
+		.is_push_error("ThemeApplyer: TileMapLayer not found")
 
 
 func test_apply_unloadable_tileset_pushes_error() -> void:

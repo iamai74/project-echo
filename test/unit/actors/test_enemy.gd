@@ -6,6 +6,24 @@ const Fixture = preload("res://test/fixtures/actor_state_fixture.gd")
 
 const EnemyScene = preload("res://test/fixtures/enemy_scene.tscn")
 
+
+## Records the no-op detection callbacks so forwarding can be asserted, and
+## still calls the production implementations so their bodies stay covered.
+class RecordingEnemy:
+	extends Enemy
+
+	var success_count := 0
+	var lost_count := 0
+
+	func _on_detection_success() -> void:
+		success_count += 1
+		super()
+
+	func _on_detection_lost() -> void:
+		lost_count += 1
+		super()
+
+
 var enemy
 
 func before_test() -> void:
@@ -93,6 +111,34 @@ func test_on_attack_finished_forwards_to_state_machine() -> void:
 	enemy.state_machine = state_machine_spy
 	enemy._on_attack_finished(attack)
 	verify(state_machine_spy, 1).handle_attack_finished(attack)
+	verify_no_more_interactions(state_machine_spy)
+
+func test_on_player_detected_forwards_to_detection_success() -> void:
+	var recording_enemy = auto_free(RecordingEnemy.new())
+	var detection = auto_free(DetectionComponent.new())
+	recording_enemy.detection_component = detection
+	detection.player_detected.connect(recording_enemy._on_player_detected)
+	var player = auto_free(Fixture.build_player())
+
+	detection.player_detected.emit(player)
+
+	assert_int(recording_enemy.success_count).is_equal(1)
+
+func test_on_player_lost_forwards_to_detection_lost() -> void:
+	var recording_enemy = auto_free(RecordingEnemy.new())
+	var detection = auto_free(DetectionComponent.new())
+	recording_enemy.detection_component = detection
+	detection.player_lost.connect(recording_enemy._on_player_lost)
+
+	detection.player_lost.emit()
+
+	assert_int(recording_enemy.lost_count).is_equal(1)
+
+func test_process_updates_state_machine() -> void:
+	var state_machine_spy = spy(enemy.state_machine)
+	enemy.state_machine = state_machine_spy
+	enemy._process(0.016)
+	verify(state_machine_spy, 1).update(0.016)
 	verify_no_more_interactions(state_machine_spy)
 
 # A prior test here checked stub setup rather than real signal connections.

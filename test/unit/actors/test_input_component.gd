@@ -89,6 +89,13 @@ func test_update_input_reads_move_axis() -> void:
 	Input.action_release("move_left")
 
 
+func test_process_updates_input() -> void:
+	Input.action_press("move_right")
+	input_comp._process(0.0)
+	assert_float(input_comp.get_command().move_direction).is_equal_approx(1.0, 0.0001)
+	Input.action_release("move_right")
+
+
 func test_is_action_held_forwards_to_input() -> void:
 	Input.action_press("jump")
 	assert_bool(input_comp.is_action_held("jump")).is_true()

@@ -81,6 +81,21 @@ func test_exiting_unrelated_hurtbox_does_not_clear_target() -> void:
 	assert_vector(detection.get_target_position()).is_equal(Vector2(10.0, 20.0))
 
 
+func test_exiting_unrelated_player_hurtbox_does_not_clear_target() -> void:
+	var lost_count: Array[int] = [0]
+	detection.player_lost.connect(func() -> void: lost_count[0] += 1)
+	var player_a_parts := _make_player(Vector2(10.0, 20.0))
+	var player_b_parts := _make_player(Vector2(30.0, 40.0))
+	var player_a_hurtbox: HurtboxComponent = player_a_parts[1]
+	var player_b_hurtbox: HurtboxComponent = player_b_parts[1]
+
+	detection._on_area_entered(player_a_hurtbox)
+	detection._on_area_exited(player_b_hurtbox)
+
+	assert_vector(detection.get_target_position()).is_equal(Vector2(10.0, 20.0))
+	assert_int(lost_count[0]).is_equal(0)
+
+
 func test_get_target_position_returns_inf_without_target() -> void:
 	assert_vector(detection.get_target_position()).is_equal(Vector2.INF)
 
