@@ -20,10 +20,13 @@ AREA_NAMES = (
 OVERALL_DROP_LIMIT = 0.5
 FILE_REGRESSION_FLOOR = 80.0
 
-# Editor-only code is measured for continuity but excluded from the target:
-# it is not loaded during a headless test run. The world authoring/bake/semantic
-# code lives in the project-owned addon after the addon isolation.
-EDITOR_ONLY_PREFIXES = (
+# Everything in the project-owned addon counts toward the target, including its
+# editor tooling: it is tracked project source, not a third-party dependency.
+# Only the host bootstrapper, which a headless test run never loads, is excluded.
+TARGET_EXCLUDED_PREFIXES = ("scripts/editor/",)
+
+# Editor tooling keeps its own area in the report even though it is in scope.
+EDITOR_TOOLING_PREFIXES = (
     "scripts/editor/",
     "addons/echo_world_editor/plugin.gd",
     "addons/echo_world_editor/tools/",
@@ -38,13 +41,13 @@ def _matches_prefix(path: str, prefixes: tuple[str, ...]) -> bool:
 
 
 def exclusion_for(path: str) -> str | None:
-    if _matches_prefix(path, EDITOR_ONLY_PREFIXES):
+    if _matches_prefix(path, TARGET_EXCLUDED_PREFIXES):
         return "Editor-only"
     return None
 
 
 def area_for(path: str) -> str:
-    if _matches_prefix(path, EDITOR_ONLY_PREFIXES):
+    if _matches_prefix(path, EDITOR_TOOLING_PREFIXES):
         return "Editor tooling"
     if path.startswith("scripts/state_machine/"):
         return "State machine"

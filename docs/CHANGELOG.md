@@ -1,3 +1,9 @@
+## 2026-12-14
+
+- Coverage now counts every file under `addons/echo_world_editor/` toward the target and gate, including `plugin.gd` and its `tools/`, `ui/`, `configuration/` and `context/` directories. Those files keep their own `Editor tooling` area; the only remaining target exclusion is the host `scripts/editor/` bootstrapper.
+- Regenerated the local baseline and reports from a green suite: 1440 cases, 95 suites, 0 failures / 0 errors; target 2714 / 3758 statements (72.2%), all measured files 2714 / 3798 (71.5%). Verified `python3 test/tools/coverage/run_coverage.py --enforce-gate` passes against the refreshed baseline.
+- Updated `test/tools/README.md` for the new scope and baseline.
+
 ## 2026-12-10
 
 - Fixed the coverage runner after the addon isolation: `addons/echo_world_editor/` is now measured (it holds the moved world authoring, bake and semantic code), instead of being silently dropped from the report and gate.

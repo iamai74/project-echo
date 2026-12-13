@@ -42,6 +42,29 @@ func test_null_scene_root_returns_empty() -> void:
 	assert_int(result.size()).is_equal(0)
 
 
+# --- Null issue handling ---
+
+## A null issue in the array is skipped and the remaining issues are adapted.
+func test_null_issue_in_array_is_skipped() -> void:
+	var root = auto_free(Node2D.new())
+
+	var issues: Array[BakeIssue] = [
+		null,
+		BakeIssue.new(
+			BakeIssue.IssueType.BRUSH_INVALID,
+			BakeIssue.Severity.ERROR,
+			"BRUSH PLATFORM is not grid aligned at (1, 2)",
+			Vector2i(1, 2)
+		),
+	]
+
+	var result: Array[ValidationIssue] = _adapter.adapt_issues(issues, root)
+
+	assert_int(result.size()).is_equal(1)
+	assert_str(result[0].message).is_equal("BRUSH PLATFORM is not grid aligned at (1, 2)")
+	assert_bool(result[0].is_navigable).is_false()
+
+
 # --- Multiple issues ---
 
 ## Each input issue produces exactly one output ValidationIssue.
@@ -146,6 +169,58 @@ func test_connection_issue_resolves_to_connection_brush() -> void:
 	var v: ValidationIssue = result[0]
 	assert_object(v.target_node).is_equal(brush)
 	assert_bool(v.is_navigable).is_true()
+
+
+## A brush that is inside the scene tree gets its node path recorded on the
+## ValidationIssue; a brush outside the tree leaves the path empty.
+func test_brush_in_tree_records_target_path() -> void:
+	var root = auto_free(Node2D.new())
+	add_child(root)
+	var brush = auto_free(PlatformBrush.new())
+	brush.position = Vector2(32.0, 64.0)  # grid (1, 2)
+	root.add_child(brush)
+
+	var issues: Array[BakeIssue] = [
+		BakeIssue.new(
+			BakeIssue.IssueType.BRUSH_INVALID,
+			BakeIssue.Severity.ERROR,
+			"BRUSH PLATFORM is not grid aligned at (1, 2)",
+			Vector2i(1, 2)
+		)
+	]
+
+	var result: Array[ValidationIssue] = _adapter.adapt_issues(issues, root)
+
+	assert_int(result.size()).is_equal(1)
+	var v: ValidationIssue = result[0]
+	assert_object(v.target_node).is_equal(brush)
+	assert_bool(v.is_navigable).is_true()
+	assert_bool(v.target_path == brush.get_path()).is_true()
+
+
+## A brush outside the scene tree resolves with an empty target path.
+func test_brush_outside_tree_leaves_target_path_empty() -> void:
+	var root = auto_free(Node2D.new())
+	var brush = auto_free(PlatformBrush.new())
+	brush.position = Vector2(32.0, 64.0)  # grid (1, 2)
+	root.add_child(brush)
+
+	var issues: Array[BakeIssue] = [
+		BakeIssue.new(
+			BakeIssue.IssueType.BRUSH_INVALID,
+			BakeIssue.Severity.ERROR,
+			"BRUSH PLATFORM is not grid aligned at (1, 2)",
+			Vector2i(1, 2)
+		)
+	]
+
+	var result: Array[ValidationIssue] = _adapter.adapt_issues(issues, root)
+
+	assert_int(result.size()).is_equal(1)
+	var v: ValidationIssue = result[0]
+	assert_object(v.target_node).is_equal(brush)
+	assert_bool(v.is_navigable).is_true()
+	assert_bool(v.target_path.is_empty()).is_true()
 
 
 # --- Cell-level issues ---
@@ -309,6 +384,89 @@ func test_dead_brush_dropped_on_readapt() -> void:
 	assert_bool(second[0].is_navigable).is_false()
 
 
+# --- Private helpers ---
+
+## _collect_brushes returns an empty array for a null node.
+func test_collect_brushes_null_node_returns_empty() -> void:
+	assert_int(_adapter._collect_brushes(null).size()).is_equal(0)
+
+
+## _find_brush skips null brushes in the candidate list and returns the
+## matching brush.
+func test_find_brush_skips_null_brushes() -> void:
+	var brush = auto_free(PlatformBrush.new())
+	brush.position = Vector2(32.0, 32.0)  # grid (1, 1)
+
+	var issue = BakeIssue.new(
+		BakeIssue.IssueType.BRUSH_INVALID,
+		BakeIssue.Severity.ERROR,
+		"BRUSH PLATFORM is not grid aligned at (1, 1)",
+		Vector2i(1, 1)
+	)
+
+	var found: SemanticBrush = _adapter._find_brush(issue, [null, brush])
+	assert_object(found).is_equal(brush)
+
+
+## _message_prefix returns an empty string for empty and whitespace messages.
+func test_message_prefix_empty_and_whitespace() -> void:
+	assert_str(_adapter._message_prefix("")).is_empty()
+	assert_str(_adapter._message_prefix("   ")).is_empty()
+	assert_str(_adapter._message_prefix("\t\n")).is_empty()
+
+
+## _message_prefix returns the uppercased first word of the message.
+func test_message_prefix_first_word_uppercased() -> void:
+	assert_str(_adapter._message_prefix("BRUSH PLATFORM is not aligned")).is_equal("BRUSH")
+	assert_str(_adapter._message_prefix("  marker has a bad id  ")).is_equal("MARKER")
+
+
+## _is_cell_level_prefix recognizes every cell-level prefix.
+func test_is_cell_level_prefix_for_each_cell_level_prefix() -> void:
+	for prefix in ["PLATFORM", "WALL", "BACKGROUND", "OVERLAP", "DUPLICATE", "DUBLICATE"]:
+		assert_bool(_adapter._is_cell_level_prefix(prefix)).is_true()
+
+
+## _is_cell_level_prefix returns false for brush-level prefixes.
+func test_is_cell_level_prefix_false_for_brush_prefixes() -> void:
+	for prefix in ["MARKER", "CONNECTION", "BRUSH", "UNKNOWN", ""]:
+		assert_bool(_adapter._is_cell_level_prefix(prefix)).is_false()
+
+
+## _brush_type_for_prefix returns UNKNOWN for unrecognized prefixes.
+func test_brush_type_for_prefix_unknown() -> void:
+	assert_int(_adapter._brush_type_for_prefix("SOMETHING", "SOMETHING at (1, 1)")).is_equal(SemanticBrush.BrushType.UNKNOWN)
+
+
+## _brush_type_for_prefix returns UNKNOWN for a BRUSH prefix without a type word.
+func test_brush_type_for_prefix_brush_without_type_word() -> void:
+	assert_int(_adapter._brush_type_for_prefix("BRUSH", "BRUSH")).is_equal(SemanticBrush.BrushType.UNKNOWN)
+
+
+## An issue whose message names no known brush type resolves to the first
+## candidate on the cell instead of staying non-navigable.
+func test_unknown_prefix_resolves_to_candidate() -> void:
+	var root = auto_free(Node2D.new())
+	var brush = auto_free(PlatformBrush.new())
+	brush.position = Vector2(32.0, 32.0)  # grid (1, 1)
+	root.add_child(brush)
+
+	var issues: Array[BakeIssue] = [
+		BakeIssue.new(
+			BakeIssue.IssueType.BRUSH_INVALID,
+			BakeIssue.Severity.ERROR,
+			"SOMETHING unexpected at (1, 1)",
+			Vector2i(1, 1)
+		)
+	]
+
+	var result: Array[ValidationIssue] = _adapter.adapt_issues(issues, root)
+
+	assert_int(result.size()).is_equal(1)
+	assert_object(result[0].target_node).is_equal(brush)
+	assert_bool(result[0].is_navigable).is_true()
+
+
 # --- Severity helpers ---
 
 ## severity_color returns RED for FATAL and ERROR.
@@ -469,3 +627,45 @@ func test_has_errors_returns_false_on_warnings() -> void:
 	]
 
 	assert_bool(_adapter.has_errors(issues)).is_false()
+
+
+## severity_color returns GRAY for severities outside the known set.
+func test_severity_color_gray_for_unknown_severity() -> void:
+	assert_object(_adapter.severity_color(3)).is_equal(Color.GRAY)
+
+
+## severity_label returns Info for severities outside the known set.
+func test_severity_label_info_for_unknown_severity() -> void:
+	assert_str(_adapter.severity_label(3)).is_equal("Info")
+
+
+## has_fatal skips null issues in the array.
+func test_has_fatal_skips_null_issues() -> void:
+	assert_bool(_adapter.has_fatal([null])).is_false()
+
+
+## has_errors skips null issues in the array.
+func test_has_errors_skips_null_issues() -> void:
+	assert_bool(_adapter.has_errors([null])).is_false()
+
+
+## has_errors skips null issues and still detects real errors.
+func test_has_errors_skips_null_and_finds_errors() -> void:
+	var issues: Array[ValidationIssue] = [
+		null,
+		ValidationIssue.new(
+			BakeIssue.new(
+				BakeIssue.IssueType.BRUSH_INVALID,
+				BakeIssue.Severity.ERROR,
+				"Brush error",
+				Vector2i(0, 0)
+			)
+		)
+	]
+
+	assert_bool(_adapter.has_errors(issues)).is_true()
+
+
+## is_safe_to_bake ignores null issues in the array.
+func test_is_safe_to_bake_ignores_null_issues() -> void:
+	assert_bool(_adapter.is_safe_to_bake([null])).is_true()

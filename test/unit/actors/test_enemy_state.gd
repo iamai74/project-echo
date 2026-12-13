@@ -1,6 +1,6 @@
 ## EnemyState unit tests.
-## Covers: movement-input contract, death transition and combat-state
-## suppression of global transitions.
+## Covers: movement-input contract, falling detection, death transition and
+## combat-state suppression of global transitions.
 extends GdUnitTestSuite
 
 
@@ -22,6 +22,13 @@ func _state(state_name: String) -> EnemyState:
 
 func test_has_movement_input_matches_enemy_contract() -> void:
 	assert_bool(_state("Idle").has_movement_input()).is_false()
+
+
+func test_is_falling_detects_downward_velocity() -> void:
+	assert_bool(_state("Idle").is_falling()).is_false()
+
+	enemy.velocity.y = 100.0
+	assert_bool(_state("Idle").is_falling()).is_true()
 
 
 func test_global_death_transition_runs_before_other_transitions() -> void:

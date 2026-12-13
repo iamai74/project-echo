@@ -27,6 +27,13 @@ func _make_context_with_data() -> RoomBakeContext:
 	return context
 
 
+# ── Display name ──────────────────────────────────────────────────
+
+func test_save_room_data_step_display_name() -> void:
+	var step = SaveRoomDataStep.new()
+	assert_str(step.get_display_name()).is_equal("SaveRoomDataStep")
+
+
 # ── Default output root ───────────────────────────────────────────
 
 func test_save_room_data_step_defaults_output_root_to_production_path() -> void:
@@ -256,6 +263,30 @@ func test_save_room_data_step_identifies_save_error() -> void:
 	var room_dir = step._get_room_dir(context.room)
 	var data_path = room_dir.path_join("%s_room_data.tres" % step._get_room_filename(context.room))
 	DirAccess.make_dir_recursive_absolute(data_path)
+
+	step.run(context)
+
+	assert_bool(context.report.is_has_fatal()).is_true()
+	var all = context.report.get_all_issues()
+	assert_bool(all.has(BakeIssue.IssueType.BAKE_FAILED)).is_true()
+
+
+func test_save_room_data_step_identifies_scene_save_error() -> void:
+	var step = SaveRoomDataStep.new()
+	step.output_root = TEMP_ROOT
+
+	var context = _make_context_with_data()
+	context.room = auto_free(
+		load("res://test/fixtures/test_room_scene.tscn")
+		.instantiate()
+	)
+	# A real runtime room so the step attempts to save the packed scene.
+	context.runtime_room = auto_free(Node2D.new())
+
+	# Occupy the runtime scene save path with a directory so ResourceSaver fails.
+	var room_dir = step._get_room_dir(context.room)
+	var runtime_path = room_dir.path_join("%s_runtime.tscn" % step._get_room_filename(context.room))
+	DirAccess.make_dir_recursive_absolute(runtime_path)
 
 	step.run(context)
 

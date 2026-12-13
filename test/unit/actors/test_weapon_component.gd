@@ -1,4 +1,4 @@
-# gdlint:ignore=max-public-methods
+# gdlint:ignore=max-public-methodsx
 ## WeaponComponent unit tests.
 ## Covers: attack start and rejection, missing attack definitions, phase progression,
 ## timer accumulation, hitbox activation/sizing/mirroring, signals and interruption.
@@ -59,6 +59,7 @@ func _advance_to_idle() -> void:
 
 # --- Initialisation ---
 
+
 func test_ready_initializes_weapon_data() -> void:
 	assert_object(weapon_data.get_attack(AttackType.Type.LIGHT)).is_same(light_attack)
 	assert_bool(weapon.can_attack()).is_true()
@@ -66,6 +67,7 @@ func test_ready_initializes_weapon_data() -> void:
 
 
 # --- Starting an attack ---
+
 
 func test_start_attack_when_idle_enters_startup() -> void:
 	weapon.start_attack(AttackType.Type.LIGHT)
@@ -118,8 +120,10 @@ func test_start_attack_during_active_is_rejected() -> void:
 
 
 func test_start_attack_with_missing_definition_pushes_error() -> void:
-	assert_error(func() -> void: weapon.start_attack(AttackType.Type.HEAVY)) \
-		.is_push_error("[WeaponComponent] Attack not found for type: HEAVY")
+	(
+		assert_error(func() -> void: weapon.start_attack(AttackType.Type.HEAVY))
+		. is_push_error("[WeaponComponent] Attack not found for type: HEAVY")
+	)
 
 	assert_bool(weapon.can_attack()).is_true()
 	assert_object(weapon._current_attack).is_null()
@@ -127,6 +131,7 @@ func test_start_attack_with_missing_definition_pushes_error() -> void:
 
 
 # --- Phase progression ---
+
 
 func test_physics_process_ignores_timer_when_idle() -> void:
 	weapon._timer = 99.0
@@ -195,6 +200,7 @@ func test_fuzz_physics_process_phase_bounds(
 
 # --- Hitbox behaviour ---
 
+
 func test_hitbox_activates_only_during_active_phase() -> void:
 	weapon.start_attack(AttackType.Type.LIGHT)
 	assert_bool(hitbox.active).is_false()
@@ -255,6 +261,7 @@ func test_active_hitbox_sizes_capsule_shape() -> void:
 
 # --- Finishing and interrupting ---
 
+
 func test_attack_finished_signal_is_emitted_after_recovery() -> void:
 	monitor_signals(weapon, false)
 	_advance_to_recovery()
@@ -288,6 +295,7 @@ func test_interrupt_attack_when_idle_is_noop() -> void:
 
 
 # --- Hitbox spy/mock verification ---
+
 
 func test_hitbox_activate_called_with_attack_data_when_entering_active() -> void:
 	var hitbox_spy = spy(hitbox)

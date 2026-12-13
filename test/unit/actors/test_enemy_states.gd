@@ -4,6 +4,14 @@
 extends GdUnitTestSuite
 
 
+class HurtStateWithMovementInput:
+	extends EnemyHurtState
+
+
+	func has_movement_input() -> bool:
+		return true
+
+
 const Fixture = preload("res://test/fixtures/actor_state_fixture.gd")
 
 
@@ -206,6 +214,33 @@ func test_hurt_reaches_move_when_movement_input_exists(
 	hurt.physics_update(0.0)
 
 	assert_str(enemy.state_machine.current_state.name).is_equal("Move")
+
+
+func test_hurt_reaches_move_when_grounded_and_movement_input() -> void:
+	# The production EnemyHurtState inherits EnemyState.has_movement_input(),
+	# which is hard-coded to false, so the "Move" branch is unreachable with
+	# the default state. Register a subclass that reports movement input so
+	# that branch can be exercised without touching production code.
+	var custom = auto_free(Fixture.build_enemy())
+	Fixture.add_enemy_states(custom)
+	Fixture.start_enemy(custom)
+
+	var old_hurt: EnemyState = custom.state_machine.states["Hurt"]
+	old_hurt.free()
+	var hurt := HurtStateWithMovementInput.new()
+	hurt.name = "Hurt"
+	custom.state_machine.add_child(hurt)
+	custom.state_machine.states["Hurt"] = hurt
+	hurt.actor = custom
+	hurt.state_machine = custom.state_machine
+	hurt.setup()
+
+	custom.grounded = true
+	custom.state_machine.change_state("Hurt")
+
+	hurt.physics_update(0.0)
+
+	assert_str(custom.state_machine.current_state.name).is_equal("Move")
 
 
 # ── Dead ─────────────────────────────────────────────────────────────

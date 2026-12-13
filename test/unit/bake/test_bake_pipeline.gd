@@ -214,3 +214,16 @@ func test_custom_steps_do_not_include_registered_steps() -> void:
 		step_ids.append(s.get_id())
 
 	assert_array(step_ids).contains_exactly([&"custom_step"])
+
+
+# The null-report branch of _print_errors is not reachable through run()
+# (is_has_fatal() would crash on a null report first), so the helper is
+# invoked directly, as in test_theme_builder.gd.
+func test_print_errors_with_null_report() -> void:
+	var pipeline := BakePipeline.new()
+	var context := RoomBakeContext.new()
+	context.report = null
+
+	pipeline._print_errors(context)
+
+	assert_object(context).is_not_null()

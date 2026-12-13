@@ -238,6 +238,47 @@ func test_wall_cell_invalid_combination_fails() -> void:
 	assert_bool(context.report.is_has_issues()).is_true()
 
 
+# ── Unacceptable shape / corner values ─────────────────────────────
+# All in-range shape and corner values are acceptable for both platform and
+# wall layers, so out-of-range enum values are used to exercise the error
+# branches.
+
+func test_unacceptable_shape_fails() -> void:
+	var validator = SemanticCellValidator.new()
+	var cell = _make_platform_cell(Vector2i(0, 0), -1, CellCorner.Value.NO, [])
+	var cells: Array[SemanticSpatialCell] = [cell]
+	var context = _make_context_with_cells(cells, SpatialLayer.SpatialType.PLATFORM)
+	validator.validate(context)
+	assert_bool(context.report.is_has_issues()).is_true()
+	var issues = context.report.get_all_issues()[BakeIssue.IssueType.SEMANTIC_CONFLICT]
+	assert_int(issues.size()).is_equal(1)
+	assert_str(issues[0].message).contains("unacceptable shape")
+
+
+func test_unacceptable_corner_fails() -> void:
+	var validator = SemanticCellValidator.new()
+	var cell = _make_platform_cell(Vector2i(0, 0), CellShape.Value.SINGLE, -1, [])
+	var cells: Array[SemanticSpatialCell] = [cell]
+	var context = _make_context_with_cells(cells, SpatialLayer.SpatialType.PLATFORM)
+	validator.validate(context)
+	assert_bool(context.report.is_has_issues()).is_true()
+	var issues = context.report.get_all_issues()[BakeIssue.IssueType.SEMANTIC_CONFLICT]
+	assert_int(issues.size()).is_equal(2)
+	assert_str(issues[0].message).contains("unacceptable corner")
+
+
+func test_unacceptable_combination_out_of_range_corner_fails() -> void:
+	var validator = SemanticCellValidator.new()
+	var cell = _make_platform_cell(Vector2i(0, 0), CellShape.Value.TOP, -1, [])
+	var cells: Array[SemanticSpatialCell] = [cell]
+	var context = _make_context_with_cells(cells, SpatialLayer.SpatialType.PLATFORM)
+	validator.validate(context)
+	assert_bool(context.report.is_has_issues()).is_true()
+	var issues = context.report.get_all_issues()[BakeIssue.IssueType.SEMANTIC_CONFLICT]
+	assert_int(issues.size()).is_equal(2)
+	assert_str(issues[1].message).contains("is not a valid combination")
+
+
 # ── Multiple issues on a single cell ─────────────────────────────
 
 func test_cell_with_multiple_issues_reports_all() -> void:

@@ -14,6 +14,11 @@ func after_test() -> void:
 
 # ── CollectBrushesStep ─────────────────────────────────────────────
 
+func test_collect_brushes_step_display_name() -> void:
+	var step = CollectBrushesStep.new(BrushCollector.new())
+	assert_str(step.get_display_name()).is_equal("CollectBrushesStep")
+
+
 func test_collect_brushes_step_delegates_to_collector() -> void:
 	var collector = BrushCollector.new()
 	var step = CollectBrushesStep.new(collector)
@@ -78,6 +83,11 @@ func test_collect_brushes_step_leaves_bounds_empty_for_plain_node() -> void:
 
 # ── InitSemanticDataStep ──────────────────────────────────────────
 
+func test_init_semantic_data_step_display_name() -> void:
+	var step = InitSemanticDataStep.new()
+	assert_str(step.get_display_name()).is_equal("InitSemanticDataStep")
+
+
 func test_init_semantic_data_creates_empty_data() -> void:
 	var step = InitSemanticDataStep.new()
 	var context = RoomBakeContext.new()
@@ -89,6 +99,11 @@ func test_init_semantic_data_creates_empty_data() -> void:
 
 
 # ── BuildRuntimeRoomStep ──────────────────────────────────────────
+
+func test_build_runtime_room_step_display_name() -> void:
+	var step = BuildRuntimeRoomStep.new()
+	assert_str(step.get_display_name()).is_equal("BuildRuntimeRoomStep")
+
 
 func test_build_runtime_room_step_fatal_when_semantic_data_null() -> void:
 	var step = BuildRuntimeRoomStep.new()
@@ -114,6 +129,11 @@ func test_build_runtime_room_step_builds_data_and_room() -> void:
 
 
 # ── PostProcessStep ───────────────────────────────────────────────
+
+func test_post_process_step_display_name() -> void:
+	var step = PostProcessStep.new()
+	assert_str(step.get_display_name()).is_equal("PostProcessStep")
+
 
 func test_post_process_step_updates_platform_topology() -> void:
 	var step = PostProcessStep.new()
@@ -178,6 +198,11 @@ func test_post_process_step_leaves_background_untouched() -> void:
 
 
 # ── ApplyDefaultThemeStep ─────────────────────────────────────────
+
+func test_apply_default_theme_step_display_name() -> void:
+	var step = ApplyDefaultThemeStep.new()
+	assert_str(step.get_display_name()).is_equal("ApplyDefaultThemeStep")
+
 
 func test_apply_default_theme_step_fatal_when_room_null() -> void:
 	var step = ApplyDefaultThemeStep.new()

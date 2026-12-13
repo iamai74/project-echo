@@ -464,6 +464,50 @@ func test_unaligned_base_brush_reports_issues() -> void:
 	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.WARNING)
 
 
+# --- Invalid custom brush reporting ---
+
+## A grid-aligned custom brush whose `is_valid_brush()` fails is reported by
+## `EditorValidation` as a `BRUSH_INVALID` error. No built-in validator owns
+## this rule (grid alignment, marker size and connection orientation are each
+## reported elsewhere), so only the final `_report_invalid_brushes` pass emits
+## it.
+func test_invalid_custom_brush_reports_brush_invalid_error() -> void:
+	var root = auto_free(_create_room())
+	var brush = auto_free(MockInvalidCustomBrush.new())
+	brush.position = Vector2(32.0, 32.0)
+	brush.custom_type_id = "my.trap"
+	root.add_child(brush)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	var issue: BakeIssue = issues[0]
+	assert_int(issue.type).is_equal(BakeIssue.IssueType.BRUSH_INVALID)
+	assert_int(issue.severity).is_equal(BakeIssue.Severity.ERROR)
+	assert_bool(issue.message.find("is not a valid brush") >= 0).is_true()
+
+
+## A custom brush that is invalid and not grid-aligned is reported once, by
+## `AuthoringBrushValidator`, as a grid-alignment error (also typed
+## `BRUSH_INVALID`). `EditorValidation` must not add a second
+## "is not a valid brush" report for the same brush.
+func test_unaligned_invalid_custom_brush_reports_single_brush_invalid_error() -> void:
+	var root = auto_free(_create_room())
+	var brush = auto_free(MockInvalidCustomBrush.new())
+	brush.position = Vector2(10.0, 10.0)
+	brush.custom_type_id = "my.trap"
+	root.add_child(brush)
+
+	var issues: Array[BakeIssue] = _validation.validate_scene(root)
+
+	assert_int(issues.size()).is_equal(1)
+	var issue: BakeIssue = issues[0]
+	assert_int(issue.type).is_equal(BakeIssue.IssueType.BRUSH_INVALID)
+	assert_int(issue.severity).is_equal(BakeIssue.Severity.ERROR)
+	assert_bool(issue.message.find("is not grid aligned") >= 0).is_true()
+	assert_bool(issue.message.find("is not a valid brush") >= 0).is_false()
+
+
 # --- Helpers ---
 
 ## Build a room root with bounds large enough for the test brushes.
@@ -491,3 +535,16 @@ func _create_marker_brush() -> SemanticBrush:
 
 func _create_connection_point_brush() -> ConnectionPointBrush:
 	return ConnectionPointBrush.new()
+
+
+## A custom brush that always reports itself as invalid, used to exercise the
+## `BRUSH_INVALID` reporting path in `EditorValidation` for a brush whose
+## validity fails for a reason no other validator reports.
+class MockInvalidCustomBrush:
+	extends SemanticBrush
+
+	func get_brush_type() -> BrushType:
+		return BrushType.CUSTOM
+
+	func is_valid_brush() -> bool:
+		return false
