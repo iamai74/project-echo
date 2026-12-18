@@ -21,6 +21,8 @@ class _ToolA extends Tool:
 	var _input_consumed: bool = false
 	var _draw_called: bool = false
 	var _draw_control: Control = null
+	var _scene_changed_called: bool = false
+	var _scene_changed_count: int = 0
 
 	func get_id() -> String:
 		return "test_tool_a"
@@ -38,6 +40,10 @@ class _ToolA extends Tool:
 	func draw_over_viewport(viewport_control: Control) -> void:
 		_draw_called = true
 		_draw_control = viewport_control
+
+	func scene_changed() -> void:
+		_scene_changed_called = true
+		_scene_changed_count += 1
 
 	func select_marker(marker: MarkerBrush) -> void:
 		selection_changed.emit(marker)
@@ -143,6 +149,14 @@ func test_empty_id_registration_is_rejected() -> void:
 	assert_array(_controller.get_tool_ids()).has_size(2)
 
 
+## A null tool is rejected and the registration table is unchanged.
+func test_register_null_tool_is_rejected() -> void:
+	_controller.register_tool(null)
+
+	assert_array(_controller.get_tool_ids()).has_size(2)
+	assert_object(_controller.get_tool("test_tool_a")).is_equal(_tool_a)
+
+
 # --- Activation ---
 
 func test_set_active_tool_enters_tool() -> void:
@@ -200,6 +214,32 @@ func test_active_tool_reflects_current_tool() -> void:
 
 	assert_object(_controller.get_active_tool()).is_equal(_tool_b)
 	assert_str(_controller.get_active_tool_id()).is_equal("test_tool_b")
+
+
+# --- Context ---
+
+## Updating the context while a tool is active notifies it via
+## `scene_changed`.
+func test_set_context_notifies_active_tool() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var editor_config = EditorConfig.new(World.settings.tile_size)
+	var context = ToolContext.new(_controller.get_context().editor_context, editor_config, null)
+
+	_controller.set_context(context)
+
+	assert_bool(_tool_a._scene_changed_called).is_true()
+	assert_int(_tool_a._scene_changed_count).is_equal(1)
+
+
+## Updating the context without an active tool is a safe no-op.
+func test_set_context_without_active_tool_is_safe() -> void:
+	var editor_config = EditorConfig.new(World.settings.tile_size)
+	var context = ToolContext.new(_controller.get_context().editor_context, editor_config, null)
+
+	_controller.set_context(context)
+
+	assert_object(_controller.get_context()).is_equal(context)
+	assert_bool(_tool_a._scene_changed_called).is_false()
 
 
 # --- Input forwarding ---
@@ -288,6 +328,19 @@ func test_scene_change_does_not_activate_tool_on_its_own() -> void:
 	assert_object(_controller.get_active_tool()).is_null()
 
 
+## When the context has no editor context, the scene change is ignored and the
+## active tool stays active.
+func test_notify_scene_changed_ignores_null_editor_context() -> void:
+	_controller.set_active_tool("test_tool_a")
+	var editor_config = EditorConfig.new(World.settings.tile_size)
+	var context = ToolContext.new(null, editor_config, null)
+	_controller.set_context(context)
+	_controller.notify_scene_changed()
+
+	assert_bool(_tool_a._exit_called).is_false()
+	assert_object(_controller.get_active_tool()).is_equal(_tool_a)
+
+
 # --- Edited signal forwarding ---
 
 ## The controller forwards the active tool's `edited` signal.
@@ -324,6 +377,19 @@ func test_edited_signal_disconnects_on_deactivation() -> void:
 	assert_int(received[0]).is_equal(0)
 
 
+## The `edited` forwarding is not connected twice when the tool's signal is
+## already connected, so an emit is still forwarded exactly once.
+func test_connect_edited_skips_when_already_connected() -> void:
+	_controller.set_active_tool("test_tool_a")
+	_controller._connect_edited(_tool_a)
+	var received: Array[int] = [0]
+	_controller.edited.connect(func() -> void: received[0] += 1)
+
+	_tool_a.notify_edited()
+
+	assert_int(received[0]).is_equal(1)
+
+
 # --- Selection signal forwarding ---
 
 ## The controller forwards the active tool's `selection_changed` signal.
@@ -352,6 +418,23 @@ func test_selection_changed_is_not_forwarded_from_inactive_tool() -> void:
 	_tool_b.select_marker(null)
 
 	assert_array(received).has_size(0)
+
+
+## The `selection_changed` forwarding is not connected twice when the tool's
+## signal is already connected, so a selection is still forwarded exactly once.
+func test_connect_selection_changed_skips_when_already_connected() -> void:
+	_controller.set_active_tool("test_tool_a")
+	_controller._connect_selection_changed(_tool_a)
+	var received: Array = []
+	_controller.selection_changed.connect(
+		func(brush: SemanticBrush) -> void: received.append(brush)
+	)
+	var marker: MarkerBrush = auto_free(MarkerBrush.new())
+
+	_tool_a.select_marker(marker)
+
+	assert_array(received).has_size(1)
+	assert_object(received[0]).is_equal(marker)
 
 
 ## Activating another tool announces an empty selection so the dock stops

@@ -154,6 +154,60 @@ func test_missing_top_neighbour_gives_top_shape() -> void:
 	assert_int(center_result.topology.shape).is_equal(CellShape.Value.TOP)
 
 
+# --- Three neighbours, missing LEFT only -> LEFT shape ---
+
+func test_missing_left_neighbour_gives_left_shape() -> void:
+	var processor = auto_free(PostBakeTopologyProcessor.new())
+	var center = Vector2i(1, 1)
+	var cells: Array[SemanticSpatialCell] = [
+		auto_free(_make_topology_cell(center)),
+		auto_free(_make_topology_cell(center + Vector2i.UP)),
+		auto_free(_make_topology_cell(center + Vector2i.DOWN)),
+		auto_free(_make_topology_cell(center + Vector2i.RIGHT)),
+	]
+	# No left neighbour
+	var result = processor.execute(cells)
+
+	var center_result: SemanticSpatialTopologyCell = null
+	for cell in result:
+		var tc = cell as SemanticSpatialTopologyCell
+		if tc.cell == center:
+			center_result = tc
+			break
+
+	assert_object(center_result).is_not_null()
+	# Has top, bottom and right neighbours, missing left
+	assert_int(center_result.topology.shape).is_equal(CellShape.Value.LEFT)
+	assert_int(center_result.topology.corner).is_equal(CellCorner.Value.NO)
+
+
+# --- Three neighbours, missing RIGHT only -> RIGHT shape ---
+
+func test_missing_right_neighbour_gives_right_shape() -> void:
+	var processor = auto_free(PostBakeTopologyProcessor.new())
+	var center = Vector2i(1, 1)
+	var cells: Array[SemanticSpatialCell] = [
+		auto_free(_make_topology_cell(center)),
+		auto_free(_make_topology_cell(center + Vector2i.UP)),
+		auto_free(_make_topology_cell(center + Vector2i.DOWN)),
+		auto_free(_make_topology_cell(center + Vector2i.LEFT)),
+	]
+	# No right neighbour
+	var result = processor.execute(cells)
+
+	var center_result: SemanticSpatialTopologyCell = null
+	for cell in result:
+		var tc = cell as SemanticSpatialTopologyCell
+		if tc.cell == center:
+			center_result = tc
+			break
+
+	assert_object(center_result).is_not_null()
+	# Has top, bottom and left neighbours, missing right
+	assert_int(center_result.topology.shape).is_equal(CellShape.Value.RIGHT)
+	assert_int(center_result.topology.corner).is_equal(CellCorner.Value.NO)
+
+
 # --- BOTTOM_RIGHT corner: missing bottom and right ---
 
 func test_missing_bottom_right_gives_bottom_right_corner() -> void:

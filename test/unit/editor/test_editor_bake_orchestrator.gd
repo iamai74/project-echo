@@ -171,6 +171,19 @@ func test_bake_current_room_unsaved_writes_no_artifacts() -> void:
 	assert_bool(FileAccess.file_exists("res://scenes/rooms/_runtime.tscn")).is_false()
 
 
+func test_bake_current_room_fails_when_room_is_null() -> void:
+	var orchestrator = EditorBakeOrchestrator.new()
+	var report := BakeReport.new()
+
+	var result := orchestrator.bake_current_room(null, report)
+
+	assert_bool(result.success).is_false()
+	assert_str(result.message).is_equal("No room to bake")
+	assert_str(result.room_data_path).is_empty()
+	assert_str(result.runtime_path).is_empty()
+	assert_bool(orchestrator.is_baking).is_false()
+
+
 func test_bake_current_room_rejects_when_already_baking() -> void:
 	var room := _make_room()
 	var orchestrator = EditorBakeOrchestrator.new()

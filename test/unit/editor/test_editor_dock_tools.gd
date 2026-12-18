@@ -118,6 +118,12 @@ func test_built_in_items_have_no_type_id() -> void:
 	assert_int(BrushTypeOptions.index_of_type_id(_option_button, "missing")).is_equal(-1)
 
 
+## An empty or whitespace-only type id never matches an item.
+func test_index_of_type_id_empty_is_minus_one() -> void:
+	assert_int(BrushTypeOptions.index_of_type_id(_option_button, "")).is_equal(-1)
+	assert_int(BrushTypeOptions.index_of_type_id(_option_button, "   ")).is_equal(-1)
+
+
 ## The ids the dock passes to the controller match the tools' own ids.
 func test_dock_tool_ids_match_tool_implementations() -> void:
 	assert_str(SelectTool.new().get_id()).is_equal("select_tool")

@@ -258,6 +258,24 @@ func test_null_brush_collection_produces_no_issue() -> void:
 	assert_bool(context.report.is_has_issues()).is_false()
 
 
+# --- A null brush entry is skipped, not a crash ---
+
+
+func test_null_brush_entry_is_skipped() -> void:
+	var context := _make_context()
+	# A null entry cannot enter through add_brush(), so simulate the malformed
+	# collection state that the null guard in _check_brush protects against.
+	context.brushes._all_brushes.append(null)
+	context.brushes.add_brush(_make_platform(Vector2(10, 10)))
+
+	_validate(context)
+
+	# The null entry is skipped; only the misaligned platform is reported.
+	var issues := _issues_of(context, BakeIssue.IssueType.BRUSH_INVALID)
+	assert_int(issues.size()).is_equal(1)
+	assert_int(issues[0].severity).is_equal(BakeIssue.Severity.ERROR)
+
+
 # --- Issue position follows the brush grid position ---
 
 
